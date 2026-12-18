@@ -5,11 +5,11 @@
 # export GITHUB_TOKEN="..."
 # export GPG_FINGERPRINT="..."
 # export GPG_PASSPHRASE="..."
-# ./release.sh v0.0.12 "bug fixes"
+# ./release.sh v0.0.1 "bug fixes"
 
 set -euo pipefail
 
-VERSION="${1:-v0.0.12}"
+VERSION="${1:-v0.0.1}"
 TAG_MESSAGE="${2:-bug fixes}"
 
 cd "$(dirname "$0")"
