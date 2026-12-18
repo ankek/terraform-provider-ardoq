@@ -1,0 +1,37 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Workspaces and metamodel"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## When to use it
+
+The Ardoq Public API cannot create or change component types, reference types or custom fields: they are defined in the Ardoq UI. The resources need their identifiers, though:
+
+| You need | Read it from |
+|----------|--------------|
+| `type_id` of `ardoq_component` | `component_types[*].type_id` |
+| `type` of `ardoq_reference` | `reference_types[*].type` |
+| Keys of `custom_fields` | `fields[*].api_key` |
+
+Build name-to-id maps with `for` expressions, as in the example, so your configuration refers to types by name.
+
+## Nested attributes
+
+- `component_types`: `type_id`, `name`, `color`, `icon`, `image`, `shape` (the type's default appearance), and `custom_fields` (API keys of the fields available on the type).
+- `reference_types`: `type` (integer), `name`, and `custom_fields`.
+- `fields`: `api_key`, `label`, `type` (for example `Text`, `Number`, `List`), `description`, `default_value`, `options` (allowed values of list fields), `calculated` and `read_only`. Calculated and read-only fields cannot be written.
+- `tags`: tag names.
+
+Anything else the endpoint returns is in `raw` as JSON.
+
+{{ .SchemaMarkdown | trimspace }}

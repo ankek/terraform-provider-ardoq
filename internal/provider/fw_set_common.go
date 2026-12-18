@@ -54,7 +54,7 @@ func setVersions(ctx context.Context, p privateSetter, v map[string]int64) diag.
 	return p.SetKey(ctx, privateVersionsKey, b)
 }
 
-func ifVersionMatchFor(c *client.Client, versions map[string]int64, key string) interface{} {
+func ifVersionMatchFor(c *client.Client, versions map[string]int64, key string) any {
 	n := versions[key]
 	if c.VersionConflictStrategy == client.VersionStrategyLatest || n <= 0 {
 		return client.IfVersionMatchLatest
@@ -62,7 +62,7 @@ func ifVersionMatchFor(c *client.Client, versions map[string]int64, key string) 
 	return n
 }
 
-func versionOf(body map[string]interface{}) (int64, bool) {
+func versionOf(body map[string]any) (int64, bool) {
 	if v, ok := body["_version"].(float64); ok {
 		return int64(v), true
 	}
@@ -98,7 +98,7 @@ func known(v interface {
 
 // strFromServer maps an API string to state, keeping "null" when Terraform
 // does not manage the attribute and the server value is empty.
-func strFromServer(prior types.String, server interface{}) types.String {
+func strFromServer(prior types.String, server any) types.String {
 	s, _ := server.(string)
 	if s == "" {
 		if prior.IsNull() || prior.ValueString() == "" {
@@ -112,7 +112,7 @@ func strFromServer(prior types.String, server interface{}) types.String {
 // customFieldsFromServer keeps only the keys managed in prior state. The
 // prior string is kept when it is JSON-equivalent, so formatting from
 // configuration does not cause diffs.
-func customFieldsFromServer(prior types.String, server interface{}) types.String {
+func customFieldsFromServer(prior types.String, server any) types.String {
 	if prior.IsNull() || prior.IsUnknown() {
 		return prior
 	}
@@ -120,8 +120,8 @@ func customFieldsFromServer(prior types.String, server interface{}) types.String
 	if err != nil {
 		return prior
 	}
-	all, _ := server.(map[string]interface{})
-	managed := map[string]interface{}{}
+	all, _ := server.(map[string]any)
+	managed := map[string]any{}
 	for k := range priorMap {
 		if v, ok := all[k]; ok && v != nil {
 			managed[k] = v
@@ -133,10 +133,10 @@ func customFieldsFromServer(prior types.String, server interface{}) types.String
 	return types.StringValue(rawJSON(managed))
 }
 
-func jsonEqual(a, b interface{}) bool {
+func jsonEqual(a, b any) bool {
 	ab, _ := json.Marshal(a)
 	bb, _ := json.Marshal(b)
-	var x, y interface{}
+	var x, y any
 	_ = json.Unmarshal(ab, &x)
 	_ = json.Unmarshal(bb, &y)
 	return reflect.DeepEqual(x, y)
@@ -145,13 +145,13 @@ func jsonEqual(a, b interface{}) bool {
 // customFieldsDiff returns the customFields body for an update: changed and
 // added keys with their values, removed keys as null. ok=false if nothing
 // changed.
-func customFieldsDiff(oldS, newS types.String) (map[string]interface{}, bool, error) {
+func customFieldsDiff(oldS, newS types.String) (map[string]any, bool, error) {
 	oldM, _ := parseJSONObject(oldS.ValueString())
 	newM, err := parseJSONObject(newS.ValueString())
 	if err != nil {
 		return nil, false, fmt.Errorf("custom_fields contains invalid JSON: %w", err)
 	}
-	out := map[string]interface{}{}
+	out := map[string]any{}
 	for k, v := range newM {
 		if ov, ok := oldM[k]; !ok || !jsonEqual(ov, v) {
 			out[k] = v
@@ -166,7 +166,7 @@ func customFieldsDiff(oldS, newS types.String) (map[string]interface{}, bool, er
 }
 
 // putString adds an attribute to a create body when set.
-func putString(body map[string]interface{}, apiKey string, v types.String) {
+func putString(body map[string]any, apiKey string, v types.String) {
 	if known(v) && v.ValueString() != "" {
 		body[apiKey] = v.ValueString()
 	}
@@ -175,7 +175,7 @@ func putString(body map[string]interface{}, apiKey string, v types.String) {
 // diffString adds a changed attribute to an update body. A removed value is
 // sent as clear (nil for nullable fields); skipClear leaves it untouched for
 // fields the API cannot clear.
-func diffString(body map[string]interface{}, apiKey string, oldV, newV types.String, skipClear bool) {
+func diffString(body map[string]any, apiKey string, oldV, newV types.String, skipClear bool) {
 	o, n := oldV.ValueString(), newV.ValueString()
 	if o == n {
 		return
@@ -192,13 +192,13 @@ func diffString(body map[string]interface{}, apiKey string, oldV, newV types.Str
 // --- unique_by adoption through /batch/expand ---
 
 // uniqueSignature extracts the uniqueBy values from a request body.
-func uniqueSignature(uniqueBy []string, body map[string]interface{}) string {
+func uniqueSignature(uniqueBy []string, body map[string]any) string {
 	parts := make([]string, 0, len(uniqueBy))
 	for _, f := range uniqueBy {
-		var v interface{}
+		var v any
 		switch {
 		case strings.HasPrefix(f, "customFields."):
-			cf, _ := body["customFields"].(map[string]interface{})
+			cf, _ := body["customFields"].(map[string]any)
 			v = cf[strings.TrimPrefix(f, "customFields.")]
 		case strings.Contains(f, "."):
 			continue // derived fields such as source.rootWorkspace are not in the body
@@ -213,7 +213,7 @@ func uniqueSignature(uniqueBy []string, body map[string]interface{}) string {
 
 type adoption struct {
 	ID             string
-	IfVersionMatch interface{}
+	IfVersionMatch any
 }
 
 // resolveUpserts dry-runs upserts with /batch/expand to learn which new
@@ -223,7 +223,7 @@ type adoption struct {
 // in one transaction, which the Batch API does not allow together with
 // upserts, and maps results back to keys (upsert results for updated
 // entities carry no batchId).
-func resolveUpserts(ctx context.Context, c *client.Client, entity string, uniqueBy []string, bodies map[string]map[string]interface{}) (map[string]adoption, error) {
+func resolveUpserts(ctx context.Context, c *client.Client, entity string, uniqueBy []string, bodies map[string]map[string]any) (map[string]adoption, error) {
 	if len(bodies) == 0 {
 		return map[string]adoption{}, nil
 	}
@@ -281,7 +281,7 @@ func resolveUpserts(ctx context.Context, c *client.Client, entity string, unique
 // does not change the plan (planned ids stay unknown), because a match can
 // change between plan and apply; apply resolves adoption again. Failures are
 // reported as warnings because apply repeats the check and fails there.
-func warnAdoptions(ctx context.Context, c *client.Client, entity string, uniqueBy []string, bodies map[string]map[string]interface{}, diags *diag.Diagnostics) {
+func warnAdoptions(ctx context.Context, c *client.Client, entity string, uniqueBy []string, bodies map[string]map[string]any, diags *diag.Diagnostics) {
 	if summary, detail, ok := adoptionWarning(ctx, c, entity, uniqueBy, bodies); ok {
 		diags.AddWarning(summary, detail)
 	}
@@ -290,7 +290,7 @@ func warnAdoptions(ctx context.Context, c *client.Client, entity string, uniqueB
 // adoptionWarning returns the text of the unique_by adoption warning shared
 // by the set resources and the single resources (see adoptPreviewServer).
 // ok is false when there is nothing to warn about.
-func adoptionWarning(ctx context.Context, c *client.Client, entity string, uniqueBy []string, bodies map[string]map[string]interface{}) (summary, detail string, ok bool) {
+func adoptionWarning(ctx context.Context, c *client.Client, entity string, uniqueBy []string, bodies map[string]map[string]any) (summary, detail string, ok bool) {
 	if c == nil || len(uniqueBy) == 0 || len(bodies) == 0 {
 		return "", "", false
 	}
@@ -329,14 +329,13 @@ func batchFailureDetail(err error) string {
 
 // getMany fetches entities by id with limited concurrency. Missing (404)
 // entities are absent from the result.
-func getMany(ctx context.Context, c *client.Client, basePath string, ids []string) (map[string]map[string]interface{}, error) {
-	out := map[string]map[string]interface{}{}
+func getMany(ctx context.Context, c *client.Client, basePath string, ids []string) (map[string]map[string]any, error) {
+	out := map[string]map[string]any{}
 	var mu sync.Mutex
 	var firstErr error
 	sem := make(chan struct{}, 8)
 	var wg sync.WaitGroup
 	for _, id := range ids {
-		id := id
 		wg.Add(1)
 		sem <- struct{}{}
 		go func() {

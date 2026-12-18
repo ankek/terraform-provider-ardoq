@@ -84,3 +84,10 @@ dist/
 .env
 .env.*
 !.env.example
+dist/
+
+# Secrets (see builder/.env.example)
+.env
+.env.*
+!.env.example
+builder/private/

@@ -19,7 +19,7 @@ func TestReferenceTypeRoundTrip(t *testing.T) {
 	if got := apiToTerraformKey(cfg, "type"); got != "type" {
 		t.Fatalf("API key type mapped to %q", got)
 	}
-	flat := flattenEntity(cfg, map[string]interface{}{"type": float64(2)}, cfg.schema, nil)
+	flat := flattenEntity(cfg, map[string]any{"type": float64(2)}, cfg.schema, nil)
 	if flat["type"] != 2 {
 		t.Fatalf("type not flattened: %v", flat)
 	}

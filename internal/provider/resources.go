@@ -19,7 +19,7 @@ func buildResource(cfg entityConfig, customizeDiff schema.CustomizeDiffFunc, sch
 		UpdateContext:  buildUpdate(cfg),
 		DeleteContext:  buildDelete(cfg),
 		Importer: &schema.ResourceImporter{
-			StateContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) ([]*schema.ResourceData, error) {
+			StateContext: func(ctx context.Context, d *schema.ResourceData, m any) ([]*schema.ResourceData, error) {
 				// Local-only attributes are not returned by the API; set their
 				// defaults so an imported resource does not show a diff.
 				if err := d.Set(attrDeleteOnDestroy, true); err != nil {
@@ -29,8 +29,18 @@ func buildResource(cfg entityConfig, customizeDiff schema.CustomizeDiffFunc, sch
 			},
 		},
 		CustomizeDiff: customizeDiff,
+		Description:   cfg.description,
 		Schema:        cfg.schema,
 	}
+}
+
+const versionDescription = "Version of the entity in Ardoq; it increases with every change. Updates send it to detect " +
+	"edits made outside Terraform (see the provider's `version_conflict_strategy`)."
+
+// appearanceSchema returns the optional appearance overrides of a component.
+func appearanceSchema(what string) *schema.Schema {
+	return &schema.Schema{Type: schema.TypeString, Optional: true,
+		Description: fmt.Sprintf("Component %s, overriding the default of the component type. Removing it clears the override.", what)}
 }
 
 // lifecycleSchema adds the Terraform-only attributes shared by all managed
@@ -62,14 +72,14 @@ func lifecycleSchema(s map[string]*schema.Schema, uniqueByHelp string) map[strin
 }
 
 func buildCreate(cfg entityConfig) schema.CreateContextFunc {
-	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 		c := m.(*client.Client)
 		payload, err := mapToPayload(cfg, d, false)
 		if err != nil {
 			return diag.Diagnostics{{Severity: diag.Error, Summary: "Invalid custom_fields", Detail: err.Error()}}
 		}
 
-		var entity map[string]interface{}
+		var entity map[string]any
 		if raw, ok := d.GetOk(attrUniqueBy); ok && raw.(*schema.Set).Len() > 0 {
 			entity, err = upsertEntity(ctx, c, cfg, raw.(*schema.Set), payload)
 			if err != nil {
@@ -90,7 +100,7 @@ func buildCreate(cfg entityConfig) schema.CreateContextFunc {
 
 // upsertEntity creates or adopts an entity with a single-item batch upsert
 // and returns the resulting entity.
-func upsertEntity(ctx context.Context, c *client.Client, cfg entityConfig, uniqueBy *schema.Set, body map[string]interface{}) (map[string]interface{}, error) {
+func upsertEntity(ctx context.Context, c *client.Client, cfg entityConfig, uniqueBy *schema.Set, body map[string]any) (map[string]any, error) {
 	keys := make([]string, 0, uniqueBy.Len())
 	for _, v := range uniqueBy.List() {
 		keys = append(keys, v.(string))
@@ -130,7 +140,7 @@ func upsertEntity(ctx context.Context, c *client.Client, cfg entityConfig, uniqu
 }
 
 func buildRead(cfg entityConfig) schema.ReadContextFunc {
-	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 		c := m.(*client.Client)
 		entity, err := c.GetEntity(ctx, cfg.path, d.Id())
 		if err != nil {
@@ -144,7 +154,7 @@ func buildRead(cfg entityConfig) schema.ReadContextFunc {
 }
 
 func buildUpdate(cfg entityConfig) schema.UpdateContextFunc {
-	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 		c := m.(*client.Client)
 		payload, err := mapToPayload(cfg, d, true)
 		if err != nil {
@@ -168,7 +178,7 @@ func buildUpdate(cfg entityConfig) schema.UpdateContextFunc {
 }
 
 func buildDelete(cfg entityConfig) schema.DeleteContextFunc {
-	return func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+	return func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 		if !d.Get(attrDeleteOnDestroy).(bool) {
 			id := d.Id()
 			d.SetId("")
@@ -195,7 +205,7 @@ func buildDelete(cfg entityConfig) schema.DeleteContextFunc {
 // customizeDiffCommon validates unique_by and marks attributes that the API
 // recomputes on change as unknown, so plans match the applied result.
 func customizeDiffCommon(cfg entityConfig, recompute map[string][]string) schema.CustomizeDiffFunc {
-	return func(ctx context.Context, d *schema.ResourceDiff, m interface{}) error {
+	return func(ctx context.Context, d *schema.ResourceDiff, m any) error {
 		if raw, ok := d.GetOk(attrUniqueBy); ok {
 			keys := []string{}
 			for _, v := range raw.(*schema.Set).List() {
@@ -254,11 +264,14 @@ func componentEntityConfig() entityConfig {
 	return entityConfig{
 		resourceName: "component",
 		collection:   "components",
-		path:         "/api/v2/components",
-		queryKeys:    []string{"name", "root_workspace", "parent", "component_key", "type_id"},
-		tfToAPI:      tfToAPI,
-		localOnly:    defaultLocalOnly(),
-		clearValue: map[string]interface{}{
+		description: "Manages one Ardoq component. Set `unique_by` to adopt a component that already exists instead of " +
+			"creating a duplicate. To manage many components of a workspace in one transactional request, use " +
+			"`ardoq_component_set`.",
+		path:      "/api/v2/components",
+		queryKeys: []string{"name", "root_workspace", "parent", "component_key", "type_id"},
+		tfToAPI:   tfToAPI,
+		localOnly: defaultLocalOnly(),
+		clearValue: map[string]any{
 			"description": nil,
 			"parent":      nil,
 			"color":       nil,
@@ -268,7 +281,7 @@ func componentEntityConfig() entityConfig {
 		},
 		schema: lifecycleSchema(withMetaSchema(map[string]*schema.Schema{
 			"id":             {Type: schema.TypeString, Computed: true, Description: "Component OID."},
-			"version":        {Type: schema.TypeInt, Computed: true, Description: "Entity version."},
+			"version":        {Type: schema.TypeInt, Computed: true, Description: versionDescription},
 			"name":           {Type: schema.TypeString, Required: true, Description: "Component name."},
 			"root_workspace": {Type: schema.TypeString, Required: true, ForceNew: true, ValidateFunc: validateOID, Description: "Workspace the component belongs to. Changing forces recreation."},
 			"type_id":        {Type: schema.TypeString, Required: true, ForceNew: true, Description: "Component type id. Changing forces recreation (the Ardoq API cannot change a component's type)."},
@@ -276,10 +289,10 @@ func componentEntityConfig() entityConfig {
 			"description":    {Type: schema.TypeString, Optional: true, Description: "Component description. Removing it clears the value in Ardoq."},
 			"parent":         {Type: schema.TypeString, Optional: true, ValidateFunc: validateOID, Description: "Parent component OID. Removing it makes the component a root component."},
 			"component_key":  {Type: schema.TypeString, Computed: true, Description: "Human-readable key generated by Ardoq (read-only)."},
-			"color":          {Type: schema.TypeString, Optional: true},
-			"shape":          {Type: schema.TypeString, Optional: true},
-			"icon":           {Type: schema.TypeString, Optional: true},
-			"image":          {Type: schema.TypeString, Optional: true},
+			"color":          appearanceSchema("color"),
+			"shape":          appearanceSchema("shape"),
+			"icon":           appearanceSchema("icon"),
+			"image":          appearanceSchema("image"),
 			"custom_fields":  {Type: schema.TypeString, Optional: true, Default: "{}", Description: "Custom fields managed by Terraform, as a JSON object (use `jsonencode`). Only these keys are tracked; keys removed from configuration are cleared in Ardoq.", DiffSuppressFunc: suppressEquivalentJSON},
 		}), "`[\"name\", \"root_workspace\"]` or `[\"custom_fields.<field>\", \"root_workspace\"]`"),
 	}
@@ -289,25 +302,28 @@ func referenceEntityConfig() entityConfig {
 	return entityConfig{
 		resourceName: "reference",
 		collection:   "references",
-		path:         "/api/v2/references",
-		queryKeys:    []string{"source", "target", "type", "root_workspace", "target_workspace", "display_text"},
-		tfToAPI:      defaultTFToAPI(),
-		localOnly:    defaultLocalOnly(),
-		clearValue: map[string]interface{}{
+		description: "Manages one Ardoq reference (a typed link from a source component to a target component). Set " +
+			"`unique_by` to adopt a reference that already exists instead of creating a duplicate. To manage many " +
+			"references in one transactional request, use `ardoq_reference_set`.",
+		path:      "/api/v2/references",
+		queryKeys: []string{"source", "target", "type", "root_workspace", "target_workspace", "display_text"},
+		tfToAPI:   defaultTFToAPI(),
+		localOnly: defaultLocalOnly(),
+		clearValue: map[string]any{
 			"description": nil,
 			// display_text cannot be cleared: the API rejects both "" and null
 			// (400, verified against Ardoq). It is Optional+Computed instead.
 		},
 		schema: lifecycleSchema(withMetaSchema(map[string]*schema.Schema{
 			"id":               {Type: schema.TypeString, Computed: true, Description: "Reference OID."},
-			"version":          {Type: schema.TypeInt, Computed: true, Description: "Entity version."},
+			"version":          {Type: schema.TypeInt, Computed: true, Description: versionDescription},
 			"root_workspace":   {Type: schema.TypeString, Computed: true, Description: "Workspace of the source component (read-only, derived by Ardoq)."},
 			"source":           {Type: schema.TypeString, Required: true, ValidateFunc: validateOID, Description: "Source component OID. Can be changed in place."},
 			"target_workspace": {Type: schema.TypeString, Computed: true, Description: "Workspace of the target component (read-only, derived by Ardoq)."},
 			"target":           {Type: schema.TypeString, Required: true, ValidateFunc: validateOID, Description: "Target component OID. Can be changed in place."},
 			"type":             {Type: schema.TypeInt, Required: true, ForceNew: true, Description: "Reference type. Changing forces recreation (the Ardoq API cannot change a reference's type)."},
 			"display_text":     {Type: schema.TypeString, Optional: true, Computed: true, Description: "Display label. The Ardoq API cannot clear it: removing it from configuration keeps the current value."},
-			"description":      {Type: schema.TypeString, Optional: true},
+			"description":      {Type: schema.TypeString, Optional: true, Description: "Reference description. Removing it clears the value in Ardoq."},
 			"custom_fields":    {Type: schema.TypeString, Optional: true, Default: "{}", Description: "Custom fields managed by Terraform, as a JSON object (use `jsonencode`). Only these keys are tracked; keys removed from configuration are cleared in Ardoq.", DiffSuppressFunc: suppressEquivalentJSON},
 		}), "`[\"source\", \"type\"]`, `[\"target\", \"type\"]`, `[\"source\", \"target\", \"type\"]` or `[\"custom_fields.<field>\", \"source.root_workspace\"]`"),
 	}
@@ -335,15 +351,16 @@ func resourceArdoqWorkspace() *schema.Resource {
 	return &schema.Resource{
 		Schema: withMetaSchema(map[string]*schema.Schema{
 			"id":            {Type: schema.TypeString, Computed: true, Description: "Workspace OID."},
-			"version":       {Type: schema.TypeInt, Computed: true, Description: "Entity version."},
-			"name":          {Type: schema.TypeString, Required: true},
-			"description":   {Type: schema.TypeString, Optional: true},
-			"workspace_key": {Type: schema.TypeString, Optional: true, Computed: true},
-			"start_view":    {Type: schema.TypeString, Optional: true},
+			"version":       {Type: schema.TypeInt, Computed: true, Description: versionDescription},
+			"name":          {Type: schema.TypeString, Required: true, Description: "Workspace name."},
+			"description":   {Type: schema.TypeString, Optional: true, Description: "Workspace description."},
+			"workspace_key": {Type: schema.TypeString, Optional: true, Computed: true, Description: "Workspace key generated by Ardoq."},
+			"start_view":    {Type: schema.TypeString, Optional: true, Description: "View that opens first in the Ardoq UI."},
 			"views": {
-				Type:     schema.TypeList,
-				Optional: true,
-				Elem:     &schema.Schema{Type: schema.TypeString},
+				Type:        schema.TypeList,
+				Optional:    true,
+				Elem:        &schema.Schema{Type: schema.TypeString},
+				Description: "Views enabled for the workspace.",
 			},
 		}),
 	}

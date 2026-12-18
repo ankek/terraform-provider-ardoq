@@ -1,0 +1,23 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Organization"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## When to use it
+
+- Check which organization and user the API token belongs to, for example in a `check` block (as above) so a plan against the wrong organization fails early.
+- Use `org_label` wherever the organization label is needed, instead of repeating it.
+
+The data source has no arguments.
+
+{{ .SchemaMarkdown | trimspace }}

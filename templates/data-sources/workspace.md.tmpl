@@ -1,0 +1,25 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Workspaces and metamodel"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Lookup
+
+Set **either** `id` **or** one or more filter arguments (`name`, `workspace_key`).
+
+- With `id`, the workspace is read directly.
+- With filters, the provider lists the workspaces that match all of them. The lookup **fails** if none or more than one match, and the error lists the filters used. Add filters to narrow the result, or use the plural data source to read several.
+
+Workspaces are read-only in the Ardoq Public API: create and configure them in the Ardoq UI. To read the component types, reference types and fields of a workspace, use [`ardoq_workspace_context`](workspace_context.md).
+
+{{ .SchemaMarkdown | trimspace }}

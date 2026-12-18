@@ -11,7 +11,7 @@ import (
 // State written by schema version 0 holds every server custom field in
 // custom_fields and has no delete_on_destroy.
 func TestUpgradeV0DoesNotNullUnconfiguredCustomFields(t *testing.T) {
-	v0 := map[string]interface{}{
+	v0 := map[string]any{
 		"id": "ffffffffffffffffffffffff", "version": 3, "name": "app", "root_workspace": testWS, "type_id": "p1",
 		"custom_fields": `{"managed":"1","server_default":"x","integration_id":"42"}`,
 	}
@@ -32,12 +32,12 @@ func TestUpgradeV0DoesNotNullUnconfiguredCustomFields(t *testing.T) {
 		"id": "ffffffffffffffffffffffff", "version": "3", "name": "app", "root_workspace": testWS, "type_id": "p1",
 		"custom_fields": up["custom_fields"].(string), "custom_fields_all": up["custom_fields_all"].(string),
 		"delete_on_destroy": "true",
-	}, componentTFConfig(map[string]interface{}{"custom_fields": `{"managed":"1"}`}))
+	}, componentTFConfig(map[string]any{"custom_fields": `{"managed":"1"}`}))
 	payload, err := mapToPayload(componentEntityConfig(), d, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, _ := payload["customFields"].(map[string]interface{})
+	cf, _ := payload["customFields"].(map[string]any)
 	for k, v := range cf {
 		if v == nil {
 			t.Fatalf("key %s would be nulled after upgrade: %v", k, cf)
@@ -49,7 +49,7 @@ func TestUpgradeV0DoesNotNullUnconfiguredCustomFields(t *testing.T) {
 }
 
 func TestUpgradeV0KeepsExplicitDeleteOnDestroy(t *testing.T) {
-	up, _ := upgradeStateV0toV1(context.Background(), map[string]interface{}{"delete_on_destroy": false}, nil)
+	up, _ := upgradeStateV0toV1(context.Background(), map[string]any{"delete_on_destroy": false}, nil)
 	if up["delete_on_destroy"] != false {
 		t.Fatal("existing delete_on_destroy must be kept")
 	}

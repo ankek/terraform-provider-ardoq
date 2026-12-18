@@ -1,0 +1,33 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Reports"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Output formats
+
+`rows_json` is a JSON array; decode it with `jsondecode()`.
+
+| `format` | Each row is | Example |
+|----------|-------------|---------|
+| `objects` (default) | an object keyed by column | `{"name": "Billing API", "type": "Application"}` |
+| `tabular` | an array of values in column order | `["Billing API", "Application"]` |
+
+With `format = "objects"`, `key_format` chooses the object keys: `key` (default) uses the immutable column keys, which keeps your configuration working when someone renames a column. `label` uses the column names shown in the Ardoq UI. `columns` lists both.
+
+## Notes
+
+- The report runs on every plan and refresh, so a large report slows down every plan.
+- Reports read Ardoq's search index, which can lag recent writes by several seconds. Components created earlier in the same apply may not be in the result yet.
+- The report returns what it is configured to return in Ardoq, limited to what the API token's user can see.
+
+{{ .SchemaMarkdown | trimspace }}

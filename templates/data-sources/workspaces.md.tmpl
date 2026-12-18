@@ -1,0 +1,24 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Workspaces and metamodel"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Filtering
+
+All filters are optional (`name`, `workspace_key`, `component_model`) and combined with AND. Without filters, every workspace the API token can read is returned. No match is not an error: `workspaces` is then an empty list.
+
+Each item of `workspaces` has the same attributes as the singular data source. Use splat expressions (`workspaces[*].id`) or `for` expressions to work with them.
+
+`component_model` filters by the model (metamodel) a workspace uses. The API does not return the model on the workspace, so it is a filter only and is not part of each item.
+
+{{ .SchemaMarkdown | trimspace }}

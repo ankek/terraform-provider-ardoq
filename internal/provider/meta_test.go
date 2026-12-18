@@ -16,7 +16,7 @@ import (
 	"github.com/ankek/terraform-provider-ardoq/internal/client"
 )
 
-var testMeta = map[string]interface{}{
+var testMeta = map[string]any{
 	"created":             "2026-08-24T19:06:10.141Z",
 	"createdBy":           "737ca680e2da1c0434cf51ba",
 	"createdByEmail":      "someone@example.com",
@@ -29,7 +29,7 @@ var testMeta = map[string]interface{}{
 
 func TestFlattenComponentTypeNameAndMeta(t *testing.T) {
 	cfg := componentEntityConfig()
-	flat := flattenEntity(cfg, map[string]interface{}{
+	flat := flattenEntity(cfg, map[string]any{
 		"_id": "ffffffffffffffffffffffff", "name": "app", "typeId": "p1", "type": "Application",
 		"_meta": testMeta,
 	}, cfg.schema, nil)
@@ -110,7 +110,7 @@ func checkMetaSensitivity(t *testing.T, wantSensitive bool) {
 
 func TestReferenceTypeStillMapsToTypeWithMeta(t *testing.T) {
 	cfg := referenceEntityConfig()
-	flat := flattenEntity(cfg, map[string]interface{}{"type": float64(2), "_meta": testMeta}, cfg.schema, nil)
+	flat := flattenEntity(cfg, map[string]any{"type": float64(2), "_meta": testMeta}, cfg.schema, nil)
 	if flat["type"] != 2 {
 		t.Fatalf("type = %v, want 2", flat["type"])
 	}
@@ -124,14 +124,14 @@ func TestReferenceTypeStillMapsToTypeWithMeta(t *testing.T) {
 
 func TestSetStateResetsMissingMeta(t *testing.T) {
 	cfg := componentEntityConfig()
-	d := schema.TestResourceDataRaw(t, cfg.schema, map[string]interface{}{"name": "app", "root_workspace": testWS, "type_id": "p1"})
-	if err := setStateFromEntity(cfg, d, map[string]interface{}{"_id": "x", "name": "app", "_meta": testMeta}, true); err != nil {
+	d := schema.TestResourceDataRaw(t, cfg.schema, map[string]any{"name": "app", "root_workspace": testWS, "type_id": "p1"})
+	if err := setStateFromEntity(cfg, d, map[string]any{"_id": "x", "name": "app", "_meta": testMeta}, true); err != nil {
 		t.Fatal(err)
 	}
 	if d.Get("created") != "2026-08-24T19:06:10.141Z" {
 		t.Fatalf("created = %v", d.Get("created"))
 	}
-	if err := setStateFromEntity(cfg, d, map[string]interface{}{"_id": "x", "name": "app"}, true); err != nil {
+	if err := setStateFromEntity(cfg, d, map[string]any{"_id": "x", "name": "app"}, true); err != nil {
 		t.Fatal(err)
 	}
 	if d.Get("created") != "" {
@@ -143,7 +143,7 @@ func TestUpdateMarksMetaUnknown(t *testing.T) {
 	r := resourceArdoqComponent()
 	_, diff := planUpdate(t, r,
 		componentState(map[string]string{"last_updated": "2026-09-01T08:00:00.000Z", "last_modified_by": "u1", "created": "2026-08-24T19:06:10.141Z"}),
-		componentTFConfig(map[string]interface{}{"description": "changed"}))
+		componentTFConfig(map[string]any{"description": "changed"}))
 	for _, k := range []string{"version", "last_updated", "last_modified_by", "last_modified_by_name", "last_modified_by_email"} {
 		if a, ok := diff.Attributes[k]; !ok || !a.NewComputed {
 			t.Errorf("%s should be unknown after an update, got %+v", k, a)
@@ -156,7 +156,7 @@ func TestUpdateMarksMetaUnknown(t *testing.T) {
 
 // fakeAPI serves GET requests from a map of path -> JSON body and records
 // the query of each request.
-func fakeAPI(t *testing.T, bodies map[string]interface{}, queries *[]url.Values) *client.Client {
+func fakeAPI(t *testing.T, bodies map[string]any, queries *[]url.Values) *client.Client {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		body, ok := bodies[r.URL.Path]
@@ -179,9 +179,9 @@ func fakeAPI(t *testing.T, bodies map[string]interface{}, queries *[]url.Values)
 }
 
 func TestDataSourceMe(t *testing.T) {
-	c := fakeAPI(t, map[string]interface{}{"/api/v2/me": map[string]interface{}{
-		"org":  map[string]interface{}{"name": "My Org", "label": "myorg"},
-		"user": map[string]interface{}{"email": "me@example.com"},
+	c := fakeAPI(t, map[string]any{"/api/v2/me": map[string]any{
+		"org":  map[string]any{"name": "My Org", "label": "myorg"},
+		"user": map[string]any{"email": "me@example.com"},
 	}}, nil)
 	ds := dataSourceArdoqMe()
 	d := ds.TestResourceData()
@@ -201,12 +201,12 @@ func TestDataSourceMe(t *testing.T) {
 func TestWorkspacesComponentModelFilter(t *testing.T) {
 	const model = "4b131856bb51f7fa1aace0db"
 	var queries []url.Values
-	c := fakeAPI(t, map[string]interface{}{"/api/v2/workspaces": map[string]interface{}{"values": []interface{}{
-		map[string]interface{}{"_id": testWS, "name": "ws", "_meta": testMeta},
+	c := fakeAPI(t, map[string]any{"/api/v2/workspaces": map[string]any{"values": []any{
+		map[string]any{"_id": testWS, "name": "ws", "_meta": testMeta},
 	}}}, &queries)
 
 	plural := dataSourceArdoqWorkspaces()
-	d := schema.TestResourceDataRaw(t, plural.Schema, map[string]interface{}{"component_model": model})
+	d := schema.TestResourceDataRaw(t, plural.Schema, map[string]any{"component_model": model})
 	if diags := plural.ReadContext(context.Background(), d, c); diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -221,7 +221,7 @@ func TestWorkspacesComponentModelFilter(t *testing.T) {
 	}
 
 	single := dataSourceArdoqWorkspace()
-	d = schema.TestResourceDataRaw(t, single.Schema, map[string]interface{}{"component_model": model})
+	d = schema.TestResourceDataRaw(t, single.Schema, map[string]any{"component_model": model})
 	if diags := single.ReadContext(context.Background(), d, c); diags.HasError() {
 		t.Fatalf("read: %v", diags)
 	}
@@ -234,10 +234,10 @@ func TestWorkspacesComponentModelFilter(t *testing.T) {
 }
 
 func TestReportAndAttachmentMeta(t *testing.T) {
-	if got := flattenReport(map[string]interface{}{"_id": "r", "_meta": testMeta}); got["last_modified_by"] != "402521e4f234098169a001a6" {
+	if got := flattenReport(map[string]any{"_id": "r", "_meta": testMeta}); got["last_modified_by"] != "402521e4f234098169a001a6" {
 		t.Fatalf("report last_modified_by = %v", got["last_modified_by"])
 	}
-	if got := flattenAttachment(map[string]interface{}{"_id": "a"}); got["created"] != "" {
+	if got := flattenAttachment(map[string]any{"_id": "a"}); got["created"] != "" {
 		t.Fatalf("attachment created without _meta = %v", got["created"])
 	}
 }

@@ -19,7 +19,7 @@ func scrubUserDetails(b []byte) []byte {
 	}
 	dec := json.NewDecoder(bytes.NewReader(b))
 	dec.UseNumber() // keep numbers exactly as sent
-	var v interface{}
+	var v any
 	if err := dec.Decode(&v); err != nil {
 		return b
 	}
@@ -33,10 +33,10 @@ func scrubUserDetails(b []byte) []byte {
 	return out
 }
 
-func removeUserDetails(v interface{}) (changed bool) {
+func removeUserDetails(v any) (changed bool) {
 	switch t := v.(type) {
-	case map[string]interface{}:
-		if meta, ok := t["_meta"].(map[string]interface{}); ok {
+	case map[string]any:
+		if meta, ok := t["_meta"].(map[string]any); ok {
 			for _, k := range UserDetailKeys {
 				if _, ok := meta[k]; ok {
 					delete(meta, k)
@@ -49,7 +49,7 @@ func removeUserDetails(v interface{}) (changed bool) {
 				changed = true
 			}
 		}
-	case []interface{}:
+	case []any:
 		for _, child := range t {
 			if removeUserDetails(child) {
 				changed = true

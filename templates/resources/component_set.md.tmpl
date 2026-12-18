@@ -1,0 +1,52 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Components and references"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Notes
+
+### Keys
+
+Each entry of `components` has a key you choose, such as `api` or `db`. The key identifies the component in Terraform: renaming a key deletes the component and creates a new one. Read the OID of each component from `ids["<key>"]`.
+
+### Hierarchies
+
+Use `parent_key` to point at another key in the same set; the whole hierarchy is created in the same request. Use `parent` with an OID to place a component under a component outside the set. Set only one of them.
+
+### Transactions
+
+Every create, update and delete of one apply is sent in a single Ardoq Batch API request: either all of them succeed or none does.
+
+The API documents no size limit. In a sandbox, 3,000 creates took about 5 seconds. The request timeout for a batch is `timeout_seconds` plus 10 ms per operation, capped at 15 minutes.
+
+A batch write is **never retried** after a timeout, network error or 5xx response, because Ardoq may already have committed it. The error then says the outcome is unknown: check Ardoq before you apply again.
+
+### Adopting existing components
+
+With `unique_by`, a new key adopts the single existing component that matches, instead of creating a duplicate. The plan warns which keys will adopt which component.
+
+### Pruning
+
+`prune` deletes components in `root_workspace` that match its scope (`type_id`, and/or `custom_field` with `custom_field_value`) but are not in `components`. It is opt-in and needs `enabled = true`. A scope that would cover the whole workspace is rejected.
+
+Before anything is deleted, the plan lists every component that will be, including children that Ardoq deletes with their parent, in `pending_prune` and as a warning. Apply only deletes components that were listed in the plan.
+
+### Deleting
+
+Destroying the set, or removing a key, deletes the component in Ardoq, together with its children and its references. Set `delete_on_destroy = false` to keep the components in Ardoq when the set is destroyed.
+
+### Import
+
+Import is not supported. To bring existing components under a set, add them with `unique_by` so the next apply adopts them.
+
+{{ .SchemaMarkdown | trimspace }}

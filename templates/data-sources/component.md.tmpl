@@ -1,0 +1,29 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Components and references"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Lookup
+
+Set **either** `id` **or** one or more filter arguments (`name`, `root_workspace`, `parent`, `component_key`, `type_id`).
+
+- With `id`, the component is read directly.
+- With filters, the provider lists the components that match all of them. The lookup **fails** if none or more than one match, and the error lists the filters used. Add filters to narrow the result, or use the plural data source to read several.
+
+Component names are often not unique across an organization. Combine `name` with `root_workspace`, and add `type_id` if a workspace has the same name for several types.
+
+## Custom fields
+
+`custom_fields` holds every custom field of the component as a JSON string. Decode it with `jsondecode()`, and use `lookup()` for fields that may be missing.
+
+{{ .SchemaMarkdown | trimspace }}

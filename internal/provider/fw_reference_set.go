@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 
 	"github.com/hashicorp/terraform-plugin-framework/attr"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
@@ -210,7 +211,7 @@ func (r *referenceSetResource) ModifyPlan(ctx context.Context, req resource.Modi
 	// Preview which new keys adopt an existing reference. Keys with unknown
 	// endpoints (for example components created in this apply) are skipped.
 	if uniqueBy, d := plan.uniqueBy(ctx); !d.HasError() && len(uniqueBy) > 0 {
-		bodies := map[string]map[string]interface{}{}
+		bodies := map[string]map[string]any{}
 		for key, it := range planItems {
 			old, inState := stateItems[key]
 			_, hasID := stateIDs[key]
@@ -227,8 +228,8 @@ func (r *referenceSetResource) ModifyPlan(ctx context.Context, req resource.Modi
 	resp.Diagnostics.Append(resp.Plan.Set(ctx, &plan)...)
 }
 
-func referenceCreateBody(it referenceItem) (map[string]interface{}, error) {
-	body := map[string]interface{}{
+func referenceCreateBody(it referenceItem) (map[string]any, error) {
+	body := map[string]any{
 		"source": it.Source.ValueString(),
 		"target": it.Target.ValueString(),
 		"type":   it.Type.ValueInt64(),
@@ -247,8 +248,8 @@ func referenceCreateBody(it referenceItem) (map[string]interface{}, error) {
 	return body, nil
 }
 
-func referenceUpdateBody(old, new referenceItem) (map[string]interface{}, error) {
-	body := map[string]interface{}{}
+func referenceUpdateBody(old, new referenceItem) (map[string]any, error) {
+	body := map[string]any{}
 	diffString(body, "source", old.Source, new.Source, true)
 	diffString(body, "target", old.Target, new.Target, true)
 	diffString(body, "displayText", old.DisplayText, new.DisplayText, true) // cannot be cleared
@@ -343,7 +344,7 @@ func (r *referenceSetResource) apply(ctx context.Context, plan, state *reference
 		}
 	}
 
-	bodies := map[string]map[string]interface{}{}
+	bodies := map[string]map[string]any{}
 	for key := range createKeys {
 		b, err := referenceCreateBody(planItems[key])
 		if err != nil {
@@ -426,12 +427,8 @@ func (r *referenceSetResource) apply(ctx context.Context, plan, state *reference
 			return nil
 		}
 		gotIDs, gotVersions := batchResultIndex(resp.References, idToKey)
-		for k, id := range gotIDs {
-			ids[k] = id
-		}
-		for k, v := range gotVersions {
-			newVersions[k] = v
-		}
+		maps.Copy(ids, gotIDs)
+		maps.Copy(newVersions, gotVersions)
 	}
 	idVals := map[string]attr.Value{}
 	for key := range planItems {

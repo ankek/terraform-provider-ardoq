@@ -21,10 +21,10 @@ const (
 const IfVersionMatchLatest = "latest"
 
 type BatchRequest struct {
-	Options    *BatchOptions                     `json:"options,omitempty"`
-	Aliases    map[string]map[string]interface{} `json:"aliases,omitempty"`
-	Components *BatchOperations                  `json:"components,omitempty"`
-	References *BatchOperations                  `json:"references,omitempty"`
+	Options    *BatchOptions             `json:"options,omitempty"`
+	Aliases    map[string]map[string]any `json:"aliases,omitempty"`
+	Components *BatchOperations          `json:"components,omitempty"`
+	References *BatchOperations          `json:"references,omitempty"`
 }
 
 type BatchOptions struct {
@@ -41,26 +41,26 @@ type BatchOperations struct {
 }
 
 type BatchCreate struct {
-	BatchID string                 `json:"batchId,omitempty"`
-	Body    map[string]interface{} `json:"body"`
+	BatchID string         `json:"batchId,omitempty"`
+	Body    map[string]any `json:"body"`
 }
 
 type BatchUpsert struct {
-	BatchID  string                 `json:"batchId,omitempty"`
-	UniqueBy []string               `json:"uniqueBy"`
-	Body     map[string]interface{} `json:"body"`
+	BatchID  string         `json:"batchId,omitempty"`
+	UniqueBy []string       `json:"uniqueBy"`
+	Body     map[string]any `json:"body"`
 }
 
 type BatchUpdate struct {
 	ID string `json:"id"`
 	// IfVersionMatch is either a positive integer version or "latest".
-	IfVersionMatch interface{}            `json:"ifVersionMatch"`
-	Body           map[string]interface{} `json:"body"`
+	IfVersionMatch any            `json:"ifVersionMatch"`
+	Body           map[string]any `json:"body"`
 }
 
 type BatchDelete struct {
-	ID    string                 `json:"id,omitempty"`
-	Match map[string]interface{} `json:"match,omitempty"`
+	ID    string         `json:"id,omitempty"`
+	Match map[string]any `json:"match,omitempty"`
 }
 
 type BatchResponse struct {
@@ -75,9 +75,9 @@ type BatchResult struct {
 }
 
 type BatchResultItem struct {
-	ID      string                 `json:"id"`
-	BatchID string                 `json:"batchId,omitempty"`
-	Body    map[string]interface{} `json:"body,omitempty"`
+	ID      string         `json:"id"`
+	BatchID string         `json:"batchId,omitempty"`
+	Body    map[string]any `json:"body,omitempty"`
 }
 
 // FindUpserted locates the result of a create/upsert operation. Upserts are
@@ -148,12 +148,6 @@ func (r *BatchRequest) Operations() int {
 }
 
 func (c *Client) batchTimeout(req *BatchRequest) time.Duration {
-	t := c.timeout + time.Duration(req.Operations())*perBatchOperation
-	if t > maxBatchTimeout {
-		t = maxBatchTimeout
-	}
-	if t < c.timeout {
-		t = c.timeout
-	}
+	t := max(min(c.timeout+time.Duration(req.Operations())*perBatchOperation, maxBatchTimeout), c.timeout)
 	return t
 }

@@ -22,9 +22,10 @@ const (
 
 func columnsSchema() *schema.Schema {
 	return &schema.Schema{
-		Type:        schema.TypeList,
-		Computed:    true,
-		Description: "Report columns.",
+		Type:     schema.TypeList,
+		Computed: true,
+		Description: "Report columns, in display order. Each item has `key` (the immutable API name of the field or " +
+			"property) and `label` (the column name shown in the Ardoq UI).",
 		Elem: &schema.Resource{Schema: map[string]*schema.Schema{
 			"key":   {Type: schema.TypeString, Computed: true, Description: "Immutable column key (API name of the field or property)."},
 			"label": {Type: schema.TypeString, Computed: true, Description: "Column name as displayed in the Ardoq UI."},
@@ -32,15 +33,15 @@ func columnsSchema() *schema.Schema {
 	}
 }
 
-func flattenColumns(v interface{}) []interface{} {
-	raw, _ := v.([]interface{})
-	out := make([]interface{}, 0, len(raw))
+func flattenColumns(v any) []any {
+	raw, _ := v.([]any)
+	out := make([]any, 0, len(raw))
 	for _, c := range raw {
-		m, ok := c.(map[string]interface{})
+		m, ok := c.(map[string]any)
 		if !ok {
 			continue
 		}
-		out = append(out, map[string]interface{}{
+		out = append(out, map[string]any{
 			"key":   stringOrEmpty(m["key"]),
 			"label": stringOrEmpty(m["label"]),
 		})
@@ -48,7 +49,7 @@ func flattenColumns(v interface{}) []interface{} {
 	return out
 }
 
-func stringOrEmpty(v interface{}) string {
+func stringOrEmpty(v any) string {
 	if v == nil {
 		return ""
 	}
@@ -58,7 +59,7 @@ func stringOrEmpty(v interface{}) string {
 	return fmt.Sprintf("%v", v)
 }
 
-func intOrZero(v interface{}) int {
+func intOrZero(v any) int {
 	switch n := v.(type) {
 	case float64:
 		return int(n)
@@ -69,7 +70,7 @@ func intOrZero(v interface{}) int {
 }
 
 // selectOne picks exactly one entity from a filtered list.
-func selectOne(kind string, items []map[string]interface{}, filters map[string]string) (map[string]interface{}, error) {
+func selectOne(kind string, items []map[string]any, filters map[string]string) (map[string]any, error) {
 	parts := make([]string, 0, len(filters))
 	for k, v := range filters {
 		parts = append(parts, k+"="+v)
@@ -92,16 +93,16 @@ func dsError(summary string, err error) diag.Diagnostics {
 func reportItemSchema() map[string]*schema.Schema {
 	return withMetaSchema(map[string]*schema.Schema{
 		"id":          {Type: schema.TypeString, Computed: true, Description: "Report OID."},
-		"version":     {Type: schema.TypeInt, Computed: true},
-		"name":        {Type: schema.TypeString, Computed: true},
-		"description": {Type: schema.TypeString, Computed: true},
+		"version":     {Type: schema.TypeInt, Computed: true, Description: versionDescription},
+		"name":        {Type: schema.TypeString, Computed: true, Description: "Report name."},
+		"description": {Type: schema.TypeString, Computed: true, Description: "Report description."},
 		"datasource":  {Type: schema.TypeString, Computed: true, Description: "`graphSearch` or `advancedSearch`."},
 		"columns":     columnsSchema(),
 	})
 }
 
-func flattenReport(r map[string]interface{}) map[string]interface{} {
-	out := map[string]interface{}{
+func flattenReport(r map[string]any) map[string]any {
+	out := map[string]any{
 		"id":          stringOrEmpty(r["_id"]),
 		"version":     intOrZero(r["_version"]),
 		"name":        stringOrEmpty(r["name"]),
@@ -113,7 +114,7 @@ func flattenReport(r map[string]interface{}) map[string]interface{} {
 	return out
 }
 
-func setFlat(d *schema.ResourceData, flat map[string]interface{}) error {
+func setFlat(d *schema.ResourceData, flat map[string]any) error {
 	for k, v := range flat {
 		if k == "id" {
 			d.SetId(v.(string))
@@ -131,17 +132,18 @@ func dataSourceArdoqReport() *schema.Resource {
 	s["id"] = &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true, ValidateFunc: validateOID, Description: "Report OID. Either `id` or `name` must be set."}
 	s["name"] = &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true, Description: "Report name (must match exactly one report)."}
 	return &schema.Resource{
-		Description: "Reads the definition of an Ardoq report (name, data source and columns).",
-		Schema:      s,
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		Description: "Reads the definition of an Ardoq report (name, data source and columns), by OID or by name. " +
+			"The lookup fails unless it matches exactly one report. To run the report, pass its `id` to `ardoq_report_result`.",
+		Schema: s,
+		ReadContext: func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			c := m.(*client.Client)
-			var report map[string]interface{}
+			var report map[string]any
 			var err error
 			if id, ok := d.GetOk("id"); ok {
 				report, err = c.GetEntity(ctx, reportsPath, id.(string))
 			} else if name, ok := d.GetOk("name"); ok {
 				filters := map[string]string{"name": name.(string)}
-				var items []map[string]interface{}
+				var items []map[string]any
 				items, err = c.ListEntities(ctx, reportsPath, filters)
 				if err == nil {
 					report, err = selectOne("report", items, filters)
@@ -162,16 +164,18 @@ func dataSourceArdoqReport() *schema.Resource {
 
 func dataSourceArdoqReports() *schema.Resource {
 	return &schema.Resource{
-		Description: "Lists Ardoq reports.",
+		Description: "Lists Ardoq report definitions, optionally filtered by name. To run a report, use `ardoq_report_result`.",
 		Schema: map[string]*schema.Schema{
-			"name": {Type: schema.TypeString, Optional: true, Description: "Filter by report name."},
+			"name": {Type: schema.TypeString, Optional: true, Description: "Filter: report name."},
 			"reports": {
 				Type:     schema.TypeList,
 				Computed: true,
-				Elem:     &schema.Resource{Schema: reportItemSchema()},
+				Description: "The matching reports. Each item has the same read-only attributes as the " +
+					"[`ardoq_report`](report.md) data source.",
+				Elem: &schema.Resource{Schema: reportItemSchema()},
 			},
 		},
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		ReadContext: func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			c := m.(*client.Client)
 			filters := map[string]string{}
 			if v, ok := d.GetOk("name"); ok {
@@ -181,7 +185,7 @@ func dataSourceArdoqReports() *schema.Resource {
 			if err != nil {
 				return dsError("Error listing ardoq_reports", err)
 			}
-			out := make([]interface{}, 0, len(items))
+			out := make([]any, 0, len(items))
 			for _, it := range items {
 				out = append(out, flattenReport(it))
 			}
@@ -212,10 +216,10 @@ func dataSourceArdoqReportResult() *schema.Resource {
 			},
 			"name":      {Type: schema.TypeString, Computed: true, Description: "Report name."},
 			"columns":   columnsSchema(),
-			"row_count": {Type: schema.TypeInt, Computed: true},
+			"row_count": {Type: schema.TypeInt, Computed: true, Description: "Number of rows in the result."},
 			"rows_json": {Type: schema.TypeString, Computed: true, Description: "All rows as a JSON array; decode with `jsondecode()`."},
 		},
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		ReadContext: func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			c := m.(*client.Client)
 			id := d.Get("report_id").(string)
 			format := d.Get("format").(string)
@@ -228,7 +232,7 @@ func dataSourceArdoqReportResult() *schema.Resource {
 			if err != nil {
 				return dsError("Error running Ardoq report "+id, err)
 			}
-			var metaObj map[string]interface{}
+			var metaObj map[string]any
 			if len(meta) > 0 {
 				_ = json.Unmarshal(meta, &metaObj)
 			}
@@ -237,7 +241,7 @@ func dataSourceArdoqReportResult() *schema.Resource {
 				return diag.FromErr(err)
 			}
 			d.SetId(id)
-			if err := setFlat(d, map[string]interface{}{
+			if err := setFlat(d, map[string]any{
 				"name":      stringOrEmpty(metaObj["name"]),
 				"columns":   flattenColumns(metaObj["columns"]),
 				"row_count": len(rows),
@@ -255,17 +259,17 @@ func dataSourceArdoqReportResult() *schema.Resource {
 func attachmentItemSchema() map[string]*schema.Schema {
 	return withMetaSchema(map[string]*schema.Schema{
 		"id":            {Type: schema.TypeString, Computed: true, Description: "Attachment OID."},
-		"version":       {Type: schema.TypeInt, Computed: true},
-		"filename":      {Type: schema.TypeString, Computed: true},
-		"folder":        {Type: schema.TypeString, Computed: true},
+		"version":       {Type: schema.TypeInt, Computed: true, Description: versionDescription},
+		"filename":      {Type: schema.TypeString, Computed: true, Description: "Attachment filename."},
+		"folder":        {Type: schema.TypeString, Computed: true, Description: "Id of the folder that holds the attachment."},
 		"resource_type": {Type: schema.TypeString, Computed: true, Description: "`org` for global attachments, `workspace` for workspace attachments."},
 		"resource_id":   {Type: schema.TypeString, Computed: true, Description: "Organization or workspace id, depending on `resource_type`."},
 	})
 }
 
-func flattenAttachment(a map[string]interface{}) map[string]interface{} {
-	res, _ := a["resource"].(map[string]interface{})
-	out := map[string]interface{}{
+func flattenAttachment(a map[string]any) map[string]any {
+	res, _ := a["resource"].(map[string]any)
+	out := map[string]any{
 		"id":            stringOrEmpty(a["_id"]),
 		"version":       intOrZero(a["_version"]),
 		"filename":      stringOrEmpty(a["filename"]),
@@ -294,16 +298,17 @@ func dataSourceArdoqAttachment() *schema.Resource {
 	s["filename"] = &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true, Description: "Attachment filename."}
 	s["folder"] = &schema.Schema{Type: schema.TypeString, Optional: true, Computed: true, Description: "Folder id to narrow a filename lookup."}
 	return &schema.Resource{
-		Description: "Reads the metadata of an Ardoq attachment.",
-		Schema:      s,
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		Description: "Reads the metadata of one Ardoq attachment (file), by OID or by filename. The file content is not " +
+			"downloaded. The lookup fails unless it matches exactly one attachment.",
+		Schema: s,
+		ReadContext: func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			c := m.(*client.Client)
-			var att map[string]interface{}
+			var att map[string]any
 			var err error
 			if id, ok := d.GetOk("id"); ok {
 				att, err = c.GetEntity(ctx, attachmentsPath, id.(string))
 			} else if filters := attachmentFilters(d); filters["filename"] != "" {
-				var items []map[string]interface{}
+				var items []map[string]any
 				items, err = c.ListEntities(ctx, attachmentsPath, filters)
 				if err == nil {
 					att, err = selectOne("attachment", items, filters)
@@ -324,24 +329,27 @@ func dataSourceArdoqAttachment() *schema.Resource {
 
 func dataSourceArdoqAttachments() *schema.Resource {
 	return &schema.Resource{
-		Description: "Lists Ardoq attachment metadata.",
+		Description: "Lists the metadata of Ardoq attachments (files), optionally filtered by filename or folder. " +
+			"File contents are not downloaded.",
 		Schema: map[string]*schema.Schema{
-			"filename": {Type: schema.TypeString, Optional: true, Description: "Filter by filename."},
-			"folder":   {Type: schema.TypeString, Optional: true, Description: "Filter by folder id."},
+			"filename": {Type: schema.TypeString, Optional: true, Description: "Filter: filename."},
+			"folder":   {Type: schema.TypeString, Optional: true, Description: "Filter: folder id."},
 			"attachments": {
 				Type:     schema.TypeList,
 				Computed: true,
-				Elem:     &schema.Resource{Schema: attachmentItemSchema()},
+				Description: "The matching attachments. Each item has the same read-only attributes as the " +
+					"[`ardoq_attachment`](attachment.md) data source.",
+				Elem: &schema.Resource{Schema: attachmentItemSchema()},
 			},
 		},
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		ReadContext: func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			c := m.(*client.Client)
 			filters := attachmentFilters(d)
 			items, err := c.ListEntities(ctx, attachmentsPath, filters)
 			if err != nil {
 				return dsError("Error listing ardoq_attachments", err)
 			}
-			out := make([]interface{}, 0, len(items))
+			out := make([]any, 0, len(items))
 			for _, it := range items {
 				out = append(out, flattenAttachment(it))
 			}

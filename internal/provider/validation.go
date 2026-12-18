@@ -9,7 +9,7 @@ import (
 
 var oidRegex = regexp.MustCompile(`^[0-9a-fA-F]{24}$`)
 
-func validateOID(v interface{}, k string) (ws []string, errors []error) {
+func validateOID(v any, k string) (ws []string, errors []error) {
 	s, ok := v.(string)
 	if !ok {
 		return nil, []error{fmt.Errorf("%s must be a string", k)}
@@ -44,8 +44,8 @@ func normalizeUniqueBy(entity string, in []string) (out []string, customField st
 	set := map[string]bool{}
 	for _, raw := range in {
 		k := normalizeUniqueByKey(strings.TrimSpace(raw))
-		if strings.HasPrefix(k, "customFields.") {
-			name := strings.TrimPrefix(k, "customFields.")
+		if after, ok := strings.CutPrefix(k, "customFields."); ok {
+			name := after
 			if name == "" {
 				return nil, "", fmt.Errorf("unique_by: %q is missing the custom field name", raw)
 			}

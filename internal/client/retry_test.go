@@ -36,7 +36,7 @@ func countingServer(t *testing.T, status int, delay time.Duration) (*Client, *in
 // A batch write that fails with 5xx may have been committed: no retry.
 func TestBatchNotRetriedOn5xx(t *testing.T) {
 	c, calls := countingServer(t, http.StatusBadGateway, 0)
-	_, err := c.Batch(context.Background(), &BatchRequest{Components: &BatchOperations{Create: []BatchCreate{{Body: map[string]interface{}{}}}}})
+	_, err := c.Batch(context.Background(), &BatchRequest{Components: &BatchOperations{Create: []BatchCreate{{Body: map[string]any{}}}}})
 	var unknown *OutcomeUnknownError
 	if !errors.As(err, &unknown) {
 		t.Fatalf("expected OutcomeUnknownError, got %v", err)
@@ -89,7 +89,7 @@ func TestBatchUndecodableResponseIsOutcomeUnknown(t *testing.T) {
 // REST create is not idempotent either.
 func TestCreateNotRetriedOn5xx(t *testing.T) {
 	c, calls := countingServer(t, http.StatusServiceUnavailable, 0)
-	_, err := c.CreateEntity(context.Background(), "/api/v2/components", map[string]interface{}{})
+	_, err := c.CreateEntity(context.Background(), "/api/v2/components", map[string]any{})
 	var unknown *OutcomeUnknownError
 	if !errors.As(err, &unknown) || *calls != 1 {
 		t.Fatalf("want one call and OutcomeUnknownError, got %d calls, err %v", *calls, err)

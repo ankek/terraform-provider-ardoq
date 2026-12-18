@@ -1,0 +1,73 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Components and references"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Notes
+
+### Finding the IDs you need
+
+- `root_workspace`: the OID of the workspace. Look it up with [`ardoq_workspace`](../data-sources/workspace.md) or [`ardoq_workspaces`](../data-sources/workspaces.md).
+- `type_id`: the component type id, such as `p7343097242684`. Look it up by type name with [`ardoq_workspace_context`](../data-sources/workspace_context.md).
+- Custom field keys: the `api_key` of each field in `ardoq_workspace_context.fields`.
+
+### Custom fields
+
+Set `custom_fields` with `jsonencode()`. Terraform only tracks the keys you set:
+
+- Keys you add are written to Ardoq.
+- Keys you remove from configuration are cleared in Ardoq.
+- Keys set in Ardoq but not in your configuration are left alone and never cause a diff.
+
+Every custom field Ardoq returns, managed or not, is in the read-only `custom_fields_all`.
+
+### Changes that recreate the component
+
+The Ardoq API cannot move a component to another workspace or change its type, so changing `root_workspace` or `type_id` deletes the component and creates a new one with a new OID. Deleting a component in Ardoq also deletes its children and its references.
+
+### Clearing values
+
+Removing `description`, `parent`, `color`, `shape`, `icon` or `image` from configuration clears the value in Ardoq. Removing `parent` makes the component a root component.
+
+### Create-or-adopt
+
+With `unique_by`, the component is created with a Batch API upsert. If exactly one existing component matches the listed fields, Terraform adopts it and applies your configuration instead of creating a duplicate. If several match, the create fails. When the values are known at plan time, the plan shows which component will be adopted.
+
+Adopting overwrites the configured fields of the existing component, and `terraform destroy` then deletes it. Set `delete_on_destroy = false` to only remove it from Terraform state.
+
+### Concurrent edits
+
+With the provider's default `version_conflict_strategy = "strict"`, an update fails with a 409 error if the component was changed in Ardoq since Terraform last read it. Run `terraform apply` again to plan against the current state, or set `version_conflict_strategy = "latest"` to overwrite such changes.
+
+### Many components
+
+To create or update many components at once, use [`ardoq_component_set`](component_set.md): it writes all changes of an apply in one transactional request.
+
+{{ .SchemaMarkdown | trimspace }}
+
+## Import
+
+Import an existing component by its OID. With Terraform 1.5 or later, use an `import` block:
+
+```terraform
+import {
+  to = ardoq_component.example
+  id = "63358ba552e1f10001b09027"
+}
+```
+
+Or the `terraform import` command:
+
+{{ codefile "shell" .ImportFile }}
+
+After import, `custom_fields` starts as `{}`: add the keys you want Terraform to manage to your configuration. `unique_by` is only used on create and has no effect on an imported component.

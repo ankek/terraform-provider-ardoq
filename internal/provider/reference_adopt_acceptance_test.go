@@ -19,7 +19,7 @@ func createUnmanagedReference(t *testing.T, workspace, typeID, prefix string) (s
 	t.Helper()
 	c := testAccClient()
 	comp := func(batchID string) client.BatchCreate {
-		return client.BatchCreate{BatchID: batchID, Body: map[string]interface{}{
+		return client.BatchCreate{BatchID: batchID, Body: map[string]any{
 			"rootWorkspace": workspace, "typeId": typeID, "name": "tf-acc-unmanaged-" + prefix + "-" + batchID,
 		}}
 	}
@@ -27,7 +27,7 @@ func createUnmanagedReference(t *testing.T, workspace, typeID, prefix string) (s
 		Components: &client.BatchOperations{Create: []client.BatchCreate{comp("src"), comp("tgt")}},
 		References: &client.BatchOperations{Create: []client.BatchCreate{{
 			BatchID: "ref",
-			Body:    map[string]interface{}{"source": "src", "target": "tgt", "type": 2},
+			Body:    map[string]any{"source": "src", "target": "tgt", "type": 2},
 		}}},
 	})
 	if err != nil {
@@ -64,7 +64,7 @@ func createUnmanagedReference(t *testing.T, workspace, typeID, prefix string) (s
 	return
 }
 
-func referenceByID(id string) (map[string]interface{}, error) {
+func referenceByID(id string) (map[string]any, error) {
 	return testAccClient().GetEntity(context.Background(), "/api/v2/references", id)
 }
 

@@ -144,7 +144,7 @@ func resourceErrorDiag(operation, resourceName, apiPath, id string, err error) d
 }
 
 func suppressEquivalentJSON(k, old, new string, d *schema.ResourceData) bool {
-	var o, n interface{}
+	var o, n any
 	if err := json.Unmarshal([]byte(old), &o); err != nil {
 		return false
 	}
@@ -172,14 +172,15 @@ func terraformToAPIKey(cfg entityConfig, key string) string {
 	if len(parts) == 1 {
 		return key
 	}
-	out := parts[0]
+	var out strings.Builder
+	out.WriteString(parts[0])
 	for _, p := range parts[1:] {
 		if p == "" {
 			continue
 		}
-		out += strings.ToUpper(p[:1]) + p[1:]
+		out.WriteString(strings.ToUpper(p[:1]) + p[1:])
 	}
-	return out
+	return out.String()
 }
 
 func apiToTerraformKey(cfg entityConfig, key string) string {
@@ -187,8 +188,8 @@ func apiToTerraformKey(cfg entityConfig, key string) string {
 	if mapped, ok := inv[key]; ok {
 		return mapped
 	}
-	if strings.HasPrefix(key, "_") {
-		key = strings.TrimPrefix(key, "_")
+	if after, ok := strings.CutPrefix(key, "_"); ok {
+		key = after
 	}
 	var b strings.Builder
 	for i, r := range key {
@@ -203,8 +204,8 @@ func apiToTerraformKey(cfg entityConfig, key string) string {
 // mapToPayload builds the API request body from Terraform data. With
 // onlyChanged it contains only changed attributes (PATCH semantics), and
 // attributes removed from configuration are sent as their clear value.
-func mapToPayload(cfg entityConfig, d *schema.ResourceData, onlyChanged bool) (map[string]interface{}, error) {
-	payload := map[string]interface{}{}
+func mapToPayload(cfg entityConfig, d *schema.ResourceData, onlyChanged bool) (map[string]any, error) {
+	payload := map[string]any{}
 	for k, sch := range cfg.schema {
 		if k == "id" || k == "version" || cfg.localOnly[k] {
 			continue
@@ -241,7 +242,7 @@ func mapToPayload(cfg entityConfig, d *schema.ResourceData, onlyChanged bool) (m
 
 // customFieldsPayload returns the custom fields to send. On update, keys that
 // were removed from configuration are sent as null so Ardoq clears them.
-func customFieldsPayload(d *schema.ResourceData, onlyChanged bool) (map[string]interface{}, error) {
+func customFieldsPayload(d *schema.ResourceData, onlyChanged bool) (map[string]any, error) {
 	oldRaw, newRaw := d.GetChange(attrCustomFields)
 	newMap, err := parseJSONObject(newRaw.(string))
 	if err != nil {
@@ -258,8 +259,8 @@ func customFieldsPayload(d *schema.ResourceData, onlyChanged bool) (map[string]i
 	return newMap, nil
 }
 
-func parseJSONObject(s string) (map[string]interface{}, error) {
-	m := map[string]interface{}{}
+func parseJSONObject(s string) (map[string]any, error) {
+	m := map[string]any{}
 	if strings.TrimSpace(s) == "" {
 		return m, nil
 	}
@@ -267,7 +268,7 @@ func parseJSONObject(s string) (map[string]interface{}, error) {
 		return nil, err
 	}
 	if m == nil {
-		m = map[string]interface{}{}
+		m = map[string]any{}
 	}
 	return m, nil
 }
@@ -291,8 +292,8 @@ func configuredCustomFieldKeys(d *schema.ResourceData) map[string]bool {
 // the attributes present in sch. custom_fields is JSON encoded; when keep is
 // non-nil only those keys are kept in custom_fields, while custom_fields_all
 // always holds every field returned by the API.
-func flattenEntity(cfg entityConfig, entity map[string]interface{}, sch map[string]*schema.Schema, keep map[string]bool) map[string]interface{} {
-	out := map[string]interface{}{}
+func flattenEntity(cfg entityConfig, entity map[string]any, sch map[string]*schema.Schema, keep map[string]bool) map[string]any {
+	out := map[string]any{}
 	if _, ok := entity["_meta"]; ok {
 		flattenMeta(entity, sch, out)
 	}
@@ -306,16 +307,16 @@ func flattenEntity(cfg entityConfig, entity map[string]interface{}, sch map[stri
 			continue
 		}
 		if tfKey == attrCustomFields {
-			all, _ := val.(map[string]interface{})
+			all, _ := val.(map[string]any)
 			if all == nil {
-				all = map[string]interface{}{}
+				all = map[string]any{}
 			}
 			if _, has := sch[attrCustomFieldsAll]; has {
 				out[attrCustomFieldsAll] = rawJSON(all)
 			}
 			managed := all
 			if keep != nil {
-				managed = map[string]interface{}{}
+				managed = map[string]any{}
 				for k := range keep {
 					if v, ok := all[k]; ok {
 						managed[k] = v
@@ -330,7 +331,7 @@ func flattenEntity(cfg entityConfig, entity map[string]interface{}, sch map[stri
 	return out
 }
 
-func coerceValue(t schema.ValueType, val interface{}) interface{} {
+func coerceValue(t schema.ValueType, val any) any {
 	if t == schema.TypeInt {
 		switch n := val.(type) {
 		case float64:
@@ -348,7 +349,7 @@ func coerceValue(t schema.ValueType, val interface{}) interface{} {
 // missing from the response are reset, so values cleared in Ardoq do not
 // linger in state. managed=true restricts custom_fields to the keys managed
 // by Terraform (resources); data sources pass false to expose every field.
-func setStateFromEntity(cfg entityConfig, d *schema.ResourceData, entity map[string]interface{}, managed bool) error {
+func setStateFromEntity(cfg entityConfig, d *schema.ResourceData, entity map[string]any, managed bool) error {
 	if id, ok := entity[terraformToAPIKey(cfg, "id")]; ok {
 		d.SetId(fmt.Sprintf("%v", id))
 	}
@@ -376,16 +377,16 @@ func setStateFromEntity(cfg entityConfig, d *schema.ResourceData, entity map[str
 	return nil
 }
 
-func normalizeValue(v interface{}) interface{} {
+func normalizeValue(v any) any {
 	switch t := v.(type) {
-	case map[string]interface{}:
-		out := make(map[string]interface{}, len(t))
+	case map[string]any:
+		out := make(map[string]any, len(t))
 		for k, vv := range t {
 			out[k] = normalizeValue(vv)
 		}
 		return out
-	case []interface{}:
-		out := make([]interface{}, 0, len(t))
+	case []any:
+		out := make([]any, 0, len(t))
 		for _, vv := range t {
 			out = append(out, normalizeValue(vv))
 		}
@@ -442,8 +443,8 @@ func stableDataSourceID(filters map[string]string) string {
 	return hex.EncodeToString(sum[:])
 }
 
-func entityToFlatMap(entity map[string]interface{}) map[string]interface{} {
-	out := make(map[string]interface{}, len(entity))
+func entityToFlatMap(entity map[string]any) map[string]any {
+	out := make(map[string]any, len(entity))
 	for k, v := range entity {
 		out[k] = normalizeValue(v)
 	}
@@ -452,7 +453,7 @@ func entityToFlatMap(entity map[string]interface{}) map[string]interface{} {
 
 // parseVersion converts the version from state into the ifVersionMatch
 // value. It returns "" when no usable version is known.
-func parseVersion(v interface{}) string {
+func parseVersion(v any) string {
 	switch t := v.(type) {
 	case int:
 		if t > 0 {
@@ -470,12 +471,12 @@ func parseVersion(v interface{}) string {
 	return ""
 }
 
-func rawJSON(v interface{}) string {
+func rawJSON(v any) string {
 	b, _ := json.Marshal(v)
 	return string(b)
 }
 
-func readByIDOrFilters(ctx context.Context, c *client.Client, cfg entityConfig, d *schema.ResourceData) (map[string]interface{}, error) {
+func readByIDOrFilters(ctx context.Context, c *client.Client, cfg entityConfig, d *schema.ResourceData) (map[string]any, error) {
 	if v, ok := d.GetOk("id"); ok && strings.TrimSpace(v.(string)) != "" {
 		return c.GetEntity(ctx, cfg.path, v.(string))
 	}

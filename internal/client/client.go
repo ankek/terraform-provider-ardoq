@@ -27,7 +27,7 @@ func (e *APIError) Error() string {
 	}
 	if e.Body != "" {
 		// Try to extract a human-readable message from JSON response body.
-		var parsed map[string]interface{}
+		var parsed map[string]any
 		if json.Unmarshal([]byte(e.Body), &parsed) == nil {
 			if msg, ok := parsed["message"].(string); ok && msg != "" {
 				return fmt.Sprintf("ardoq api error (%d): %s", e.StatusCode, msg)
@@ -158,10 +158,10 @@ func New(baseURL, token, orgLabel, userAgent string, timeout time.Duration, retr
 	}
 
 	return &Client{
-		baseURL:    u,
-		token:      token,
-		orgLabel:   orgLabel,
-		userAgent:  userAgent,
+		baseURL:   u,
+		token:     token,
+		orgLabel:  orgLabel,
+		userAgent: userAgent,
 		// No client-wide timeout: each attempt gets its own deadline (see
 		// doWithTimeout), so large batch requests can be given more time.
 		httpClient: &http.Client{},
@@ -171,7 +171,7 @@ func New(baseURL, token, orgLabel, userAgent string, timeout time.Duration, retr
 }
 
 func (c *Client) ValidateConnection(ctx context.Context) error {
-	var out map[string]interface{}
+	var out map[string]any
 	err := c.do(ctx, http.MethodGet, "/api/v2/me", nil, nil, &out)
 	if err != nil {
 		return &ConnectionError{
@@ -183,21 +183,21 @@ func (c *Client) ValidateConnection(ctx context.Context) error {
 	return nil
 }
 
-func (c *Client) GetEntity(ctx context.Context, basePath, id string) (map[string]interface{}, error) {
-	var out map[string]interface{}
+func (c *Client) GetEntity(ctx context.Context, basePath, id string) (map[string]any, error) {
+	var out map[string]any
 	err := c.do(ctx, http.MethodGet, path.Join(basePath, id), nil, nil, &out)
 	return out, err
 }
 
-func (c *Client) CreateEntity(ctx context.Context, basePath string, payload map[string]interface{}) (map[string]interface{}, error) {
-	var out map[string]interface{}
+func (c *Client) CreateEntity(ctx context.Context, basePath string, payload map[string]any) (map[string]any, error) {
+	var out map[string]any
 	err := c.do(ctx, http.MethodPost, basePath, nil, payload, &out)
 	return out, err
 }
 
-func (c *Client) PatchEntity(ctx context.Context, basePath, id, ifVersionMatch string, payload map[string]interface{}) (map[string]interface{}, error) {
+func (c *Client) PatchEntity(ctx context.Context, basePath, id, ifVersionMatch string, payload map[string]any) (map[string]any, error) {
 	q := map[string]string{"ifVersionMatch": ifVersionMatch}
-	var out map[string]interface{}
+	var out map[string]any
 	err := c.do(ctx, http.MethodPatch, path.Join(basePath, id), q, payload, &out)
 	return out, err
 }
@@ -206,14 +206,14 @@ func (c *Client) DeleteEntity(ctx context.Context, basePath, id string) error {
 	return c.do(ctx, http.MethodDelete, path.Join(basePath, id), nil, nil, nil)
 }
 
-func (c *Client) ListEntities(ctx context.Context, basePath string, query map[string]string) ([]map[string]interface{}, error) {
+func (c *Client) ListEntities(ctx context.Context, basePath string, query map[string]string) ([]map[string]any, error) {
 	raw, _, err := c.ListRaw(ctx, basePath, query)
 	if err != nil {
 		return nil, err
 	}
-	all := make([]map[string]interface{}, 0, len(raw))
+	all := make([]map[string]any, 0, len(raw))
 	for _, r := range raw {
-		var m map[string]interface{}
+		var m map[string]any
 		if err := json.Unmarshal(r, &m); err != nil {
 			return nil, err
 		}
@@ -285,12 +285,12 @@ func retrySafe(method, reqPath string) bool {
 	return method != http.MethodPost || reqPath == batchExpandPath
 }
 
-func (c *Client) do(ctx context.Context, method, reqPath string, query map[string]string, payload interface{}, out interface{}) error {
+func (c *Client) do(ctx context.Context, method, reqPath string, query map[string]string, payload any, out any) error {
 	return c.doWithTimeout(ctx, method, reqPath, query, payload, out, c.timeout)
 }
 
 // doWithTimeout performs a request with retries; timeout applies to each attempt.
-func (c *Client) doWithTimeout(ctx context.Context, method, reqPath string, query map[string]string, payload interface{}, out interface{}, timeout time.Duration) error {
+func (c *Client) doWithTimeout(ctx context.Context, method, reqPath string, query map[string]string, payload any, out any, timeout time.Duration) error {
 	safe := retrySafe(method, reqPath)
 	var body []byte
 	if payload != nil {

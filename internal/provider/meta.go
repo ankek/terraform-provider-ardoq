@@ -75,8 +75,8 @@ func withMetaSchema(s map[string]*schema.Schema) map[string]*schema.Schema {
 
 // flattenMeta copies the metadata of entity into out, using "" for missing
 // values. Only attributes present in sch are set (sch nil means all).
-func flattenMeta(entity map[string]interface{}, sch map[string]*schema.Schema, out map[string]interface{}) {
-	meta, _ := entity["_meta"].(map[string]interface{})
+func flattenMeta(entity map[string]any, sch map[string]*schema.Schema, out map[string]any) {
+	meta, _ := entity["_meta"].(map[string]any)
 	for _, f := range metaFields {
 		if sch != nil {
 			if _, ok := sch[f.tf]; !ok {
@@ -98,16 +98,16 @@ func dataSourceArdoqMe() *schema.Resource {
 			"org_label":  {Type: schema.TypeString, Computed: true, Description: "Label of the organization (the `X-org` value)."},
 			"user_email": {Type: schema.TypeString, Computed: true, Description: "Email of the user the API token belongs to."},
 		},
-		ReadContext: func(ctx context.Context, d *schema.ResourceData, m interface{}) diag.Diagnostics {
+		ReadContext: func(ctx context.Context, d *schema.ResourceData, m any) diag.Diagnostics {
 			c := m.(*client.Client)
 			me, err := c.GetEntity(ctx, "/api/v2", "me")
 			if err != nil {
 				return dsError("Error reading ardoq_me", err)
 			}
-			org, _ := me["org"].(map[string]interface{})
-			user, _ := me["user"].(map[string]interface{})
+			org, _ := me["org"].(map[string]any)
+			user, _ := me["user"].(map[string]any)
 			label := stringOrEmpty(org["label"])
-			if err := setFlat(d, map[string]interface{}{
+			if err := setFlat(d, map[string]any{
 				"id":         label,
 				"org_name":   stringOrEmpty(org["name"]),
 				"org_label":  label,

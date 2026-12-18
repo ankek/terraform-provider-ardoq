@@ -59,7 +59,7 @@ func fakeExpand(t *testing.T, existing map[string]string, calls *int) *client.Cl
 func TestWarnAdoptionsListsAdoptedKeys(t *testing.T) {
 	calls := 0
 	c := fakeExpand(t, map[string]string{"Existing": "aaaaaaaaaaaaaaaaaaaaaaaa"}, &calls)
-	bodies := map[string]map[string]interface{}{
+	bodies := map[string]map[string]any{
 		"old": {"rootWorkspace": "w", "typeId": "t", "name": "Existing"},
 		"new": {"rootWorkspace": "w", "typeId": "t", "name": "Brand new"},
 	}
@@ -82,7 +82,7 @@ func TestWarnAdoptionsListsAdoptedKeys(t *testing.T) {
 func TestWarnAdoptionsReferences(t *testing.T) {
 	calls := 0
 	c := fakeExpand(t, map[string]string{"s1": "bbbbbbbbbbbbbbbbbbbbbbbb"}, &calls)
-	bodies := map[string]map[string]interface{}{
+	bodies := map[string]map[string]any{
 		"r1": {"source": "s1", "target": "t1", "type": int64(4)},
 		"r2": {"source": "s2", "target": "t2", "type": int64(4)},
 	}
@@ -102,7 +102,7 @@ func TestWarnAdoptionsQuietWhenNothingMatches(t *testing.T) {
 	c := fakeExpand(t, nil, &calls)
 	var diags diag.Diagnostics
 	warnAdoptions(context.Background(), c, "component", []string{"name", "rootWorkspace"},
-		map[string]map[string]interface{}{"k": {"rootWorkspace": "w", "typeId": "t", "name": "x"}}, &diags)
+		map[string]map[string]any{"k": {"rootWorkspace": "w", "typeId": "t", "name": "x"}}, &diags)
 	if len(diags) != 0 {
 		t.Fatalf("expected no diagnostics, got %v", diags)
 	}
@@ -117,7 +117,7 @@ func TestWarnAdoptionsDuplicateSignatureIsWarning(t *testing.T) {
 	calls := 0
 	c := fakeExpand(t, nil, &calls)
 	var diags diag.Diagnostics
-	warnAdoptions(context.Background(), c, "component", []string{"name", "rootWorkspace"}, map[string]map[string]interface{}{
+	warnAdoptions(context.Background(), c, "component", []string{"name", "rootWorkspace"}, map[string]map[string]any{
 		"a": {"rootWorkspace": "w", "name": "same"},
 		"b": {"rootWorkspace": "w", "name": "same"},
 	}, &diags)

@@ -40,17 +40,17 @@ func TestProviderSchemasMatch(t *testing.T) {
 }
 
 func TestUniqueSignature(t *testing.T) {
-	a := uniqueSignature([]string{"rootWorkspace", "customFields.ext"}, map[string]interface{}{
-		"rootWorkspace": "w", "name": "x", "customFields": map[string]interface{}{"ext": "1", "other": "z"},
+	a := uniqueSignature([]string{"rootWorkspace", "customFields.ext"}, map[string]any{
+		"rootWorkspace": "w", "name": "x", "customFields": map[string]any{"ext": "1", "other": "z"},
 	})
-	b := uniqueSignature([]string{"customFields.ext", "rootWorkspace"}, map[string]interface{}{
-		"rootWorkspace": "w", "name": "renamed", "customFields": map[string]interface{}{"ext": "1"},
+	b := uniqueSignature([]string{"customFields.ext", "rootWorkspace"}, map[string]any{
+		"rootWorkspace": "w", "name": "renamed", "customFields": map[string]any{"ext": "1"},
 	})
 	if a != b {
 		t.Fatalf("signatures should match regardless of order and non-unique fields: %q vs %q", a, b)
 	}
 	// Derived fields are ignored.
-	if s := uniqueSignature([]string{"customFields.ext", "source.rootWorkspace"}, map[string]interface{}{"customFields": map[string]interface{}{"ext": "1"}}); s != "customFields.ext=1" {
+	if s := uniqueSignature([]string{"customFields.ext", "source.rootWorkspace"}, map[string]any{"customFields": map[string]any{"ext": "1"}}); s != "customFields.ext=1" {
 		t.Fatalf("unexpected signature %q", s)
 	}
 }
@@ -88,13 +88,13 @@ func TestFromServerHelpers(t *testing.T) {
 		t.Fatal("server value must be read")
 	}
 	prior := types.StringValue(`{ "a": "1" }`)
-	if v := customFieldsFromServer(prior, map[string]interface{}{"a": "1", "server": "z"}); v != prior {
+	if v := customFieldsFromServer(prior, map[string]any{"a": "1", "server": "z"}); v != prior {
 		t.Fatalf("equivalent managed fields must keep prior formatting, got %s", v)
 	}
-	if v := customFieldsFromServer(prior, map[string]interface{}{"a": "2"}); v.ValueString() != `{"a":"2"}` {
+	if v := customFieldsFromServer(prior, map[string]any{"a": "2"}); v.ValueString() != `{"a":"2"}` {
 		t.Fatalf("drift not detected: %s", v)
 	}
-	if v := customFieldsFromServer(types.StringNull(), map[string]interface{}{"a": "2"}); !v.IsNull() {
+	if v := customFieldsFromServer(types.StringNull(), map[string]any{"a": "2"}); !v.IsNull() {
 		t.Fatal("unmanaged custom fields must stay null")
 	}
 }

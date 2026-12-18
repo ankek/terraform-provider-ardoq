@@ -61,9 +61,9 @@ func stateUpgraders(v0 map[string]*schema.Schema) []schema.StateUpgrader {
 	}}
 }
 
-func upgradeStateV0toV1(_ context.Context, raw map[string]interface{}, _ interface{}) (map[string]interface{}, error) {
+func upgradeStateV0toV1(_ context.Context, raw map[string]any, _ any) (map[string]any, error) {
 	if raw == nil {
-		raw = map[string]interface{}{}
+		raw = map[string]any{}
 	}
 	all := "{}"
 	if cf, ok := raw[attrCustomFields].(string); ok && cf != "" {

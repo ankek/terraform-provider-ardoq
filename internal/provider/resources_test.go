@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"encoding/json"
+	"maps"
 	"strings"
 	"testing"
 
@@ -20,7 +21,7 @@ const (
 
 // planUpdate builds the ResourceData Terraform hands to Update: prior state
 // plus the diff against the new configuration (CustomizeDiff included).
-func planUpdate(t *testing.T, r *schema.Resource, state map[string]string, config map[string]interface{}) (*schema.ResourceData, *terraform.InstanceDiff) {
+func planUpdate(t *testing.T, r *schema.Resource, state map[string]string, config map[string]any) (*schema.ResourceData, *terraform.InstanceDiff) {
 	t.Helper()
 	st := &terraform.InstanceState{ID: "ffffffffffffffffffffffff", Attributes: state}
 	diff, err := r.Diff(context.Background(), st, terraform.NewResourceConfigRaw(config), nil)
@@ -45,17 +46,13 @@ func componentState(extra map[string]string) map[string]string {
 		"custom_fields_all": "{}",
 		"delete_on_destroy": "true",
 	}
-	for k, v := range extra {
-		s[k] = v
-	}
+	maps.Copy(s, extra)
 	return s
 }
 
-func componentTFConfig(extra map[string]interface{}) map[string]interface{} {
-	c := map[string]interface{}{"name": "app", "root_workspace": testWS, "type_id": "p1"}
-	for k, v := range extra {
-		c[k] = v
-	}
+func componentTFConfig(extra map[string]any) map[string]any {
+	c := map[string]any{"name": "app", "root_workspace": testWS, "type_id": "p1"}
+	maps.Copy(c, extra)
 	return c
 }
 
@@ -92,7 +89,7 @@ func TestReferenceDisplayTextKeptWhenRemoved(t *testing.T) {
 		"id": "ffffffffffffffffffffffff", "version": "1", "source": testSrc, "target": testTgt, "type": "2",
 		"display_text": "uses", "custom_fields": "{}", "custom_fields_all": "{}", "delete_on_destroy": "true",
 	}
-	d, diff := planUpdate(t, r, state, map[string]interface{}{"source": testSrc, "target": testTgt, "type": 2})
+	d, diff := planUpdate(t, r, state, map[string]any{"source": testSrc, "target": testTgt, "type": 2})
 	if diff == nil {
 		return // no changes planned at all
 	}
@@ -113,12 +110,12 @@ func TestUpdateRemovedCustomFieldSentAsNull(t *testing.T) {
 	cfg := componentEntityConfig()
 	d, _ := planUpdate(t, r,
 		componentState(map[string]string{"custom_fields": `{"a":"1","b":"2"}`}),
-		componentTFConfig(map[string]interface{}{"custom_fields": `{"a":"1"}`}))
+		componentTFConfig(map[string]any{"custom_fields": `{"a":"1"}`}))
 	payload, err := mapToPayload(cfg, d, true)
 	if err != nil {
 		t.Fatal(err)
 	}
-	cf, ok := payload["customFields"].(map[string]interface{})
+	cf, ok := payload["customFields"].(map[string]any)
 	if !ok {
 		t.Fatalf("customFields missing: %v", payload)
 	}
@@ -137,7 +134,7 @@ func TestReferenceSourceTargetUpdateInPlace(t *testing.T) {
 		"root_workspace": testWS, "target_workspace": testWS,
 		"custom_fields": "{}", "custom_fields_all": "{}", "delete_on_destroy": "true",
 	}
-	d, diff := planUpdate(t, r, state, map[string]interface{}{"source": testSrc, "target": testTgt2, "type": 2})
+	d, diff := planUpdate(t, r, state, map[string]any{"source": testSrc, "target": testTgt2, "type": 2})
 	if diff.RequiresNew() {
 		t.Fatal("changing target must not force replacement")
 	}
@@ -158,7 +155,7 @@ func TestReferenceSourceTargetUpdateInPlace(t *testing.T) {
 
 func TestLocalOnlyChangeProducesEmptyPayload(t *testing.T) {
 	r := resourceArdoqComponent()
-	d, _ := planUpdate(t, r, componentState(nil), componentTFConfig(map[string]interface{}{"delete_on_destroy": false}))
+	d, _ := planUpdate(t, r, componentState(nil), componentTFConfig(map[string]any{"delete_on_destroy": false}))
 	payload, err := mapToPayload(componentEntityConfig(), d, true)
 	if err != nil {
 		t.Fatal(err)
@@ -169,9 +166,9 @@ func TestLocalOnlyChangeProducesEmptyPayload(t *testing.T) {
 }
 
 func TestCreatePayloadExcludesReadOnlyAndLocalAttributes(t *testing.T) {
-	d := schema.TestResourceDataRaw(t, componentEntityConfig().schema, map[string]interface{}{
+	d := schema.TestResourceDataRaw(t, componentEntityConfig().schema, map[string]any{
 		"name": "app", "root_workspace": testWS, "type_id": "p1",
-		"unique_by": []interface{}{"name", "root_workspace"}, "custom_fields": `{"x":"1"}`,
+		"unique_by": []any{"name", "root_workspace"}, "custom_fields": `{"x":"1"}`,
 	})
 	payload, err := mapToPayload(componentEntityConfig(), d, false)
 	if err != nil {
@@ -188,7 +185,7 @@ func TestCreatePayloadExcludesReadOnlyAndLocalAttributes(t *testing.T) {
 }
 
 func TestInvalidCustomFieldsJSON(t *testing.T) {
-	d := schema.TestResourceDataRaw(t, componentEntityConfig().schema, map[string]interface{}{
+	d := schema.TestResourceDataRaw(t, componentEntityConfig().schema, map[string]any{
 		"name": "app", "root_workspace": testWS, "type_id": "p1", "custom_fields": `{not json`,
 	})
 	if _, err := mapToPayload(componentEntityConfig(), d, false); err == nil {
@@ -198,14 +195,14 @@ func TestInvalidCustomFieldsJSON(t *testing.T) {
 
 func TestSetStateFiltersCustomFieldsAndResetsMissing(t *testing.T) {
 	cfg := componentEntityConfig()
-	d := schema.TestResourceDataRaw(t, cfg.schema, map[string]interface{}{
+	d := schema.TestResourceDataRaw(t, cfg.schema, map[string]any{
 		"name": "app", "root_workspace": testWS, "type_id": "p1",
 		"description": "stale", "custom_fields": `{"a":"1"}`,
 	})
-	entity := map[string]interface{}{
+	entity := map[string]any{
 		"_id": "ffffffffffffffffffffffff", "_version": float64(4), "name": "app",
 		"rootWorkspace": testWS, "typeId": "p1", "componentKey": "APP-1",
-		"customFields": map[string]interface{}{"a": "1", "server_default": "z"},
+		"customFields": map[string]any{"a": "1", "server_default": "z"},
 		// description omitted: it was cleared in Ardoq
 	}
 	if err := setStateFromEntity(cfg, d, entity, true); err != nil {
@@ -227,8 +224,8 @@ func TestSetStateFiltersCustomFieldsAndResetsMissing(t *testing.T) {
 
 func TestFlattenEntityForDataSourceKeepsAllCustomFields(t *testing.T) {
 	cfg := componentConfig()
-	item := flattenEntity(cfg, map[string]interface{}{
-		"_id": "x", "customFields": map[string]interface{}{"a": "1", "b": float64(2)},
+	item := flattenEntity(cfg, map[string]any{
+		"_id": "x", "customFields": map[string]any{"a": "1", "b": float64(2)},
 	}, cfg.schema, nil)
 	if item["custom_fields"] != `{"a":"1","b":2}` {
 		t.Fatalf("unexpected custom_fields %v", item["custom_fields"])
@@ -243,22 +240,22 @@ func TestUniqueByValidationInPlan(t *testing.T) {
 	ctx := context.Background()
 	empty := &terraform.InstanceState{}
 
-	_, err := r.Diff(ctx, empty, terraform.NewResourceConfigRaw(componentTFConfig(map[string]interface{}{
-		"unique_by": []interface{}{"name"},
+	_, err := r.Diff(ctx, empty, terraform.NewResourceConfigRaw(componentTFConfig(map[string]any{
+		"unique_by": []any{"name"},
 	})), nil)
 	if err == nil {
 		t.Fatal("expected error for incomplete unique_by")
 	}
 
-	_, err = r.Diff(ctx, empty, terraform.NewResourceConfigRaw(componentTFConfig(map[string]interface{}{
-		"unique_by": []interface{}{"custom_fields.ext_id", "root_workspace"},
+	_, err = r.Diff(ctx, empty, terraform.NewResourceConfigRaw(componentTFConfig(map[string]any{
+		"unique_by": []any{"custom_fields.ext_id", "root_workspace"},
 	})), nil)
 	if err == nil || !strings.Contains(err.Error(), "ext_id") {
 		t.Fatalf("expected error about missing custom field, got %v", err)
 	}
 
-	_, err = r.Diff(ctx, empty, terraform.NewResourceConfigRaw(componentTFConfig(map[string]interface{}{
-		"unique_by":     []interface{}{"custom_fields.ext_id", "root_workspace"},
+	_, err = r.Diff(ctx, empty, terraform.NewResourceConfigRaw(componentTFConfig(map[string]any{
+		"unique_by":     []any{"custom_fields.ext_id", "root_workspace"},
 		"custom_fields": `{"ext_id":"A-1"}`,
 	})), nil)
 	if err != nil {

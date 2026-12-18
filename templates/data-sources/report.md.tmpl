@@ -1,0 +1,27 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Reports"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Lookup
+
+Set **either** `id` **or** one or more filter arguments (`name`).
+
+- With `id`, the report is read directly.
+- With filters, the provider lists the reports that match all of them. The lookup **fails** if none or more than one match, and the error lists the filters used. Add filters to narrow the result, or use the plural data source to read several.
+
+## Columns
+
+`columns` lists the report's columns in display order. `key` is the immutable API name of the field or property, and `label` is the column name in the Ardoq UI. These are the object keys of the rows returned by [`ardoq_report_result`](report_result.md) with `key_format = "key"` or `"label"`.
+
+{{ .SchemaMarkdown | trimspace }}

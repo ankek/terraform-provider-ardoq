@@ -23,9 +23,9 @@ func TestScrubUserDetailsNested(t *testing.T) {
 	}
 	var v struct {
 		Values []struct {
-			Version int                    `json:"_version"`
-			Score   float64                `json:"score"`
-			Meta    map[string]interface{} `json:"_meta"`
+			Version int            `json:"_version"`
+			Score   float64        `json:"score"`
+			Meta    map[string]any `json:"_meta"`
 		} `json:"values"`
 	}
 	if err := json.Unmarshal([]byte(out), &v); err != nil {
@@ -65,7 +65,7 @@ func TestClientOmitUserDetails(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		meta := e["_meta"].(map[string]interface{})
+		meta := e["_meta"].(map[string]any)
 		_, hasEmail := meta["createdByEmail"]
 		if hasEmail == omit {
 			t.Errorf("omit=%v: createdByEmail present=%v", omit, hasEmail)

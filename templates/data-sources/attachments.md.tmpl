@@ -1,0 +1,22 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Attachments"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Filtering
+
+All filters are optional (`filename`, `folder`) and combined with AND. Without filters, every attachment the API token can read is returned. No match is not an error: `attachments` is then an empty list.
+
+Each item of `attachments` has the same attributes as the singular data source. Use splat expressions (`attachments[*].id`) or `for` expressions to work with them.
+
+{{ .SchemaMarkdown | trimspace }}

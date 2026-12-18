@@ -1,0 +1,42 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Components and references"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Notes
+
+### Keys
+
+Each entry of `references` has a key you choose. The key identifies the reference in Terraform: renaming a key deletes the reference and creates a new one. Read the OID of each reference from `ids["<key>"]`.
+
+### Transactions
+
+All changes of one apply are sent in a single Ardoq Batch API request: either all of them succeed or none does. A batch write is never retried after a timeout, network error or 5xx response; the error then says the outcome is unknown, and you should check Ardoq before applying again.
+
+### What can change in place
+
+`source` and `target` change in place. Changing `type` deletes the reference and creates a new one. The Ardoq API cannot clear `display_text`: when it is unset, Terraform does not manage the label.
+
+### References deleted outside Terraform
+
+Deleting a component in Ardoq also deletes its references. The set notices this on the next refresh and re-creates them. That is useful together with `ardoq_component_set`, where replacing a component removes its references.
+
+### Adopting existing references
+
+With `unique_by`, a new key adopts the single existing reference that matches instead of creating a duplicate, for example `["source", "target", "type"]`.
+
+### Import
+
+Import is not supported. Use `unique_by` to adopt existing references instead.
+
+{{ .SchemaMarkdown | trimspace }}

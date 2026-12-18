@@ -115,8 +115,8 @@ func New(version string) func() *schema.Provider {
 	}
 }
 
-func configure(version string) func(context.Context, *schema.ResourceData) (interface{}, diag.Diagnostics) {
-	return func(ctx context.Context, d *schema.ResourceData) (interface{}, diag.Diagnostics) {
+func configure(version string) func(context.Context, *schema.ResourceData) (any, diag.Diagnostics) {
+	return func(ctx context.Context, d *schema.ResourceData) (any, diag.Diagnostics) {
 		token := d.Get("token").(string)
 		baseURL := d.Get("base_url").(string)
 		orgLabel := d.Get("org_label").(string)

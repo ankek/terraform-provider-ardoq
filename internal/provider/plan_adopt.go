@@ -105,7 +105,7 @@ func (s *adoptPreviewServer) previewAdoption(ctx context.Context, req *tfprotov6
 		return nil // CustomizeDiff already reports invalid combinations
 	}
 
-	body := map[string]interface{}{}
+	body := map[string]any{}
 	for tfKey, apiKey := range spec.fields {
 		v, ok := knownPrimitive(attrs[tfKey])
 		if !ok {
@@ -128,7 +128,7 @@ func (s *adoptPreviewServer) previewAdoption(ctx context.Context, req *tfprotov6
 	}
 
 	c := s.clientFn()
-	summary, detail, ok := adoptionWarning(ctx, c, spec.entity, apiUniqueBy, map[string]map[string]interface{}{"this resource": body})
+	summary, detail, ok := adoptionWarning(ctx, c, spec.entity, apiUniqueBy, map[string]map[string]any{"this resource": body})
 	if !ok {
 		return nil
 	}
@@ -164,7 +164,7 @@ func knownStringSet(v tftypes.Value) ([]string, bool) {
 
 // knownPrimitive converts a known, non-null string or number. Whole numbers
 // are returned as int64 so they encode like the API expects (e.g. type 2).
-func knownPrimitive(v tftypes.Value) (interface{}, bool) {
+func knownPrimitive(v tftypes.Value) (any, bool) {
 	if v.IsNull() || !v.IsKnown() {
 		return nil, false
 	}

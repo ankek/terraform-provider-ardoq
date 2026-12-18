@@ -20,7 +20,7 @@ func TestClientAddsAuthHeaders(t *testing.T) {
 		if got := r.Header.Get("User-Agent"); got != "ua/test" {
 			t.Fatalf("unexpected user-agent header: %s", got)
 		}
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{"ok": true})
+		_ = json.NewEncoder(w).Encode(map[string]any{"ok": true})
 	}))
 	defer server.Close()
 
@@ -38,15 +38,15 @@ func TestListEntitiesFollowsPagination(t *testing.T) {
 	var server *httptest.Server
 	server = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.URL.Path == "/api/v2/components" && r.URL.Query().Get("page") == "" {
-			_ = json.NewEncoder(w).Encode(map[string]interface{}{
-				"values": []map[string]interface{}{{"_id": "111111111111111111111111"}},
-				"_links": map[string]interface{}{"next": map[string]interface{}{"href": server.URL + "/api/v2/components?page=2"}},
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"values": []map[string]any{{"_id": "111111111111111111111111"}},
+				"_links": map[string]any{"next": map[string]any{"href": server.URL + "/api/v2/components?page=2"}},
 			})
 			return
 		}
-		_ = json.NewEncoder(w).Encode(map[string]interface{}{
-			"values": []map[string]interface{}{{"_id": "222222222222222222222222"}},
-			"_links": map[string]interface{}{},
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"values": []map[string]any{{"_id": "222222222222222222222222"}},
+			"_links": map[string]any{},
 		})
 	}))
 	defer server.Close()

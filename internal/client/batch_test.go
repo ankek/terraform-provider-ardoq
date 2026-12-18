@@ -22,7 +22,7 @@ func newTestClient(t *testing.T, h http.HandlerFunc) *Client {
 }
 
 func TestBatchSendsRequestAndParsesResponse(t *testing.T) {
-	var got map[string]interface{}
+	var got map[string]any
 	c := newTestClient(t, func(w http.ResponseWriter, r *http.Request) {
 		if r.Method != http.MethodPost || r.URL.Path != "/api/v2/batch" {
 			t.Fatalf("unexpected request %s %s", r.Method, r.URL.Path)
@@ -44,11 +44,11 @@ func TestBatchSendsRequestAndParsesResponse(t *testing.T) {
 	req := &BatchRequest{
 		Options: &BatchOptions{RespondWithEntities: true},
 		Components: &BatchOperations{
-			Upsert: []BatchUpsert{{BatchID: "app", UniqueBy: []string{"name", "rootWorkspace"}, Body: map[string]interface{}{"name": "app"}}},
-			Delete: []BatchDelete{{Match: map[string]interface{}{"rootWorkspace": "ws"}}},
+			Upsert: []BatchUpsert{{BatchID: "app", UniqueBy: []string{"name", "rootWorkspace"}, Body: map[string]any{"name": "app"}}},
+			Delete: []BatchDelete{{Match: map[string]any{"rootWorkspace": "ws"}}},
 		},
 		References: &BatchOperations{
-			Create: []BatchCreate{{BatchID: "app-db", Body: map[string]interface{}{"source": "app", "target": "db", "type": 4}}},
+			Create: []BatchCreate{{BatchID: "app-db", Body: map[string]any{"source": "app", "target": "db", "type": 4}}},
 		},
 	}
 	resp, err := c.Batch(context.Background(), req)
@@ -57,15 +57,15 @@ func TestBatchSendsRequestAndParsesResponse(t *testing.T) {
 	}
 
 	// Request shape: empty operation lists are omitted; options are sent.
-	comps := got["components"].(map[string]interface{})
+	comps := got["components"].(map[string]any)
 	if _, ok := comps["create"]; ok {
 		t.Fatal("empty create list should be omitted")
 	}
-	if got["options"].(map[string]interface{})["respondWithEntities"] != true {
+	if got["options"].(map[string]any)["respondWithEntities"] != true {
 		t.Fatal("respondWithEntities not sent")
 	}
-	ups := comps["upsert"].([]interface{})[0].(map[string]interface{})
-	if ups["batchId"] != "app" || len(ups["uniqueBy"].([]interface{})) != 2 {
+	ups := comps["upsert"].([]any)[0].(map[string]any)
+	if ups["batchId"] != "app" || len(ups["uniqueBy"].([]any)) != 2 {
 		t.Fatalf("unexpected upsert payload: %v", ups)
 	}
 

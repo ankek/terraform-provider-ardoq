@@ -531,7 +531,7 @@ func checkComponentCustomFieldCleared(name, field string) resource.TestCheckFunc
 		if err != nil {
 			return err
 		}
-		cf, _ := e["customFields"].(map[string]interface{})
+		cf, _ := e["customFields"].(map[string]any)
 		if v, ok := cf[field]; ok && v != nil && v != "" {
 			return fmt.Errorf("custom field %s was not cleared in Ardoq: %v", field, v)
 		}

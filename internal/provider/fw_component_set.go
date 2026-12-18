@@ -3,6 +3,7 @@ package provider
 import (
 	"context"
 	"fmt"
+	"maps"
 	"sort"
 	"strings"
 
@@ -106,15 +107,15 @@ func (r *componentSetResource) Schema(_ context.Context, _ resource.SchemaReques
 				Required:            true,
 				MarkdownDescription: "Components keyed by a stable key of your choice.",
 				NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
-					"name":          rschema.StringAttribute{Required: true},
+					"name":          rschema.StringAttribute{Required: true, MarkdownDescription: "Component name."},
 					"type_id":       rschema.StringAttribute{Required: true, MarkdownDescription: "Component type id. Changing it deletes and re-creates the component (new OID); managed children are re-parented in the same request."},
 					"description":   str("Removing it clears the value in Ardoq."),
 					"parent":        str("Parent component OID outside this set. Conflicts with `parent_key`."),
 					"parent_key":    str("Key of the parent component in this set. Conflicts with `parent`."),
-					"color":         str(""),
-					"shape":         str(""),
-					"icon":          str(""),
-					"image":         str(""),
+					"color":         str("Component color, overriding the default of the component type."),
+					"shape":         str("Component shape, overriding the default of the component type."),
+					"icon":          str("Component icon, overriding the default of the component type."),
+					"image":         str("Component image, overriding the default of the component type."),
 					"custom_fields": str("Managed custom fields as a JSON object (use `jsonencode`). Keys removed from configuration are cleared in Ardoq."),
 				}},
 			},
@@ -149,8 +150,8 @@ func (r *componentSetResource) Schema(_ context.Context, _ resource.SchemaReques
 				MarkdownDescription: "When this attribute changes in a plan, it lists the components that apply will delete because of `prune` " +
 					"(the plan also shows a warning). After apply it keeps listing the components deleted by the last prune.",
 				NestedObject: rschema.NestedAttributeObject{Attributes: map[string]rschema.Attribute{
-					"id":   rschema.StringAttribute{Computed: true},
-					"name": rschema.StringAttribute{Computed: true},
+					"id":   rschema.StringAttribute{Computed: true, MarkdownDescription: "OID of the component."},
+					"name": rschema.StringAttribute{Computed: true, MarkdownDescription: "Name of the component."},
 				}},
 			},
 		},
@@ -365,7 +366,7 @@ func (r *componentSetResource) ModifyPlan(ctx context.Context, req resource.Modi
 		// when apply creates them: not in state, type changed, or the set
 		// is being replaced. Keys with unknown values are skipped.
 		if !resp.Diagnostics.HasError() && known(plan.RootWorkspace) {
-			bodies := map[string]map[string]interface{}{}
+			bodies := map[string]map[string]any{}
 			for key, it := range planItems {
 				_, inState := stateIDs[key]
 				isNew := replacing || !inState || !hasState ||
@@ -436,7 +437,7 @@ func (r *componentSetResource) pruneCandidates(ctx context.Context, ws string, p
 	if err != nil {
 		return nil, err
 	}
-	byID := map[string]map[string]interface{}{}
+	byID := map[string]map[string]any{}
 	children := map[string][]string{}
 	for _, e := range all {
 		id := stringOrEmpty(e["_id"])
@@ -450,15 +451,15 @@ func (r *componentSetResource) pruneCandidates(ctx context.Context, ws string, p
 	for _, id := range keepIDs {
 		if _, exists := byID[id]; exists {
 			keep[id] = true
-			ops.Update = append(ops.Update, client.BatchUpdate{ID: id, IfVersionMatch: client.IfVersionMatchLatest, Body: map[string]interface{}{}})
+			ops.Update = append(ops.Update, client.BatchUpdate{ID: id, IfVersionMatch: client.IfVersionMatchLatest, Body: map[string]any{}})
 		}
 	}
-	match := map[string]interface{}{"rootWorkspace": ws}
+	match := map[string]any{"rootWorkspace": ws}
 	if known(p.TypeID) && p.TypeID.ValueString() != "" {
 		match["typeId"] = p.TypeID.ValueString()
 	}
 	if known(p.CustomField) && p.CustomField.ValueString() != "" {
-		match["customFields"] = map[string]interface{}{p.CustomField.ValueString(): p.CustomFieldValue.ValueString()}
+		match["customFields"] = map[string]any{p.CustomField.ValueString(): p.CustomFieldValue.ValueString()}
 	}
 	if len(match) < 2 {
 		return nil, fmt.Errorf("prune would cover the whole workspace, which is not allowed; set prune.type_id and/or prune.custom_field")
@@ -507,8 +508,8 @@ func (r *componentSetResource) pruneCandidates(ctx context.Context, ws string, p
 
 // --- apply ---
 
-func componentCreateBody(ws string, it componentItem) (map[string]interface{}, error) {
-	body := map[string]interface{}{"rootWorkspace": ws, "name": it.Name.ValueString(), "typeId": it.TypeID.ValueString()}
+func componentCreateBody(ws string, it componentItem) (map[string]any, error) {
+	body := map[string]any{"rootWorkspace": ws, "name": it.Name.ValueString(), "typeId": it.TypeID.ValueString()}
 	putString(body, "description", it.Description)
 	putString(body, "color", it.Color)
 	putString(body, "shape", it.Shape)
@@ -526,8 +527,8 @@ func componentCreateBody(ws string, it componentItem) (map[string]interface{}, e
 	return body, nil
 }
 
-func componentUpdateBody(old, new componentItem) (map[string]interface{}, error) {
-	body := map[string]interface{}{}
+func componentUpdateBody(old, new componentItem) (map[string]any, error) {
+	body := map[string]any{}
 	diffString(body, "name", old.Name, new.Name, false)
 	diffString(body, "description", old.Description, new.Description, false)
 	diffString(body, "color", old.Color, new.Color, false)
@@ -618,7 +619,7 @@ func (r *componentSetResource) apply(ctx context.Context, plan, state *component
 	}
 
 	// Create bodies (parents resolved below).
-	bodies := map[string]map[string]interface{}{}
+	bodies := map[string]map[string]any{}
 	for key := range createKeys {
 		b, err := componentCreateBody(ws, planItems[key])
 		if err != nil {
@@ -668,7 +669,7 @@ func (r *componentSetResource) apply(ctx context.Context, plan, state *component
 
 	// parent reference for a key: a batchId for keys created in this
 	// request, otherwise the OID.
-	parentRef := func(it componentItem) interface{} {
+	parentRef := func(it componentItem) any {
 		if known(it.ParentKey) && it.ParentKey.ValueString() != "" {
 			pk := it.ParentKey.ValueString()
 			if createKeys[pk] {
@@ -772,12 +773,8 @@ func (r *componentSetResource) apply(ctx context.Context, plan, state *component
 			return nil
 		}
 		gotIDs, gotVersions := batchResultIndex(resp.Components, idToKey)
-		for k, id := range gotIDs {
-			ids[k] = id
-		}
-		for k, v := range gotVersions {
-			newVersions[k] = v
-		}
+		maps.Copy(ids, gotIDs)
+		maps.Copy(newVersions, gotVersions)
 	}
 	for key := range planItems {
 		if ids[key] == "" {
@@ -815,7 +812,7 @@ func (r *componentSetResource) Read(ctx context.Context, req resource.ReadReques
 		resp.Diagnostics.AddError("Failed to list components", withHint(err))
 		return
 	}
-	byID := map[string]map[string]interface{}{}
+	byID := map[string]map[string]any{}
 	for _, e := range all {
 		byID[stringOrEmpty(e["_id"])] = e
 	}

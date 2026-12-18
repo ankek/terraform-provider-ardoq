@@ -1,0 +1,29 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Components and references"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Lookup
+
+Set **either** `id` **or** one or more filter arguments (`source`, `target`, `type`, `root_workspace`, `target_workspace`, `display_text`).
+
+- With `id`, the reference is read directly.
+- With filters, the provider lists the references that match all of them. The lookup **fails** if none or more than one match, and the error lists the filters used. Add filters to narrow the result, or use the plural data source to read several.
+
+Two components can be linked by several references of different types, so combine `source` and `target` with `type`.
+
+## Custom fields
+
+`custom_fields` holds every custom field of the reference as a JSON string. Decode it with `jsondecode()`.
+
+{{ .SchemaMarkdown | trimspace }}

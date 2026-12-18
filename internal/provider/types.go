@@ -14,7 +14,7 @@ type entityConfig struct {
 	// the attribute is removed from configuration (JSON null for nullable API
 	// fields, "" for non-nullable strings). Attributes not listed here cannot
 	// be cleared and keep their previous value.
-	clearValue map[string]interface{}
+	clearValue map[string]any
 
 	// localOnly attributes only exist in Terraform and are never sent to, or
 	// read from, the API.
@@ -24,6 +24,18 @@ type entityConfig struct {
 	// does not return on the entity. They are listed in queryKeys too, but
 	// are never written from the API response.
 	filterOnly map[string]*schema.Schema
+
+	// Documentation, rendered by tfplugindocs into docs/.
+	// description is the resource description; dsDescription and
+	// dsListDescription describe the singular and plural data sources.
+	description       string
+	dsDescription     string
+	dsListDescription string
+	// dsFilterDocs describes the lookup arguments of the data sources;
+	// dsAttrDocs replaces resource-oriented descriptions of read-only
+	// attributes (e.g. "changing forces recreation") in data sources.
+	dsFilterDocs map[string]string
+	dsAttrDocs   map[string]string
 }
 
 const (

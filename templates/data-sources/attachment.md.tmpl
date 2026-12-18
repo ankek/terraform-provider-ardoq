@@ -1,0 +1,27 @@
+---
+page_title: "{{.Name}} {{.Type}} - {{.ProviderName}}"
+subcategory: "Attachments"
+description: |-
+{{ .Description | plainmarkdown | trimspace | prefixlines "  " }}
+---
+
+# {{.Name}} ({{.Type}})
+
+{{ .Description | trimspace }}
+
+## Example Usage
+
+{{ tffile .ExampleFile }}
+
+## Lookup
+
+Set **either** `id` **or** one or more filter arguments (`filename`, `folder`).
+
+- With `id`, the attachment is read directly.
+- With filters, the provider lists the attachments that match all of them. The lookup **fails** if none or more than one match, and the error lists the filters used. Add filters to narrow the result, or use the plural data source to read several.
+
+The same filename can exist in several folders. Add `folder` to narrow the lookup.
+
+Only metadata is read: the file content is not downloaded. `resource_type` tells whether the attachment belongs to the organization (`org`) or to a workspace (`workspace`), and `resource_id` holds the organization or workspace id.
+
+{{ .SchemaMarkdown | trimspace }}

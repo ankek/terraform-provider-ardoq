@@ -24,7 +24,7 @@ func testAccSetEnv(t *testing.T) (workspace, typeID string) {
 	return
 }
 
-func componentByID(id string) (map[string]interface{}, error) {
+func componentByID(id string) (map[string]any, error) {
 	return testAccClient().GetEntity(context.Background(), "/api/v2/components", id)
 }
 
@@ -245,9 +245,9 @@ func TestAccArdoqComponentSet_uniqueByAndPrune(t *testing.T) {
 	createUnmanaged := func() {
 		c := testAccClient()
 		body := func(batchID, name, text, parent string) client.BatchCreate {
-			b := map[string]interface{}{"rootWorkspace": workspace, "typeId": typeID, "name": name}
+			b := map[string]any{"rootWorkspace": workspace, "typeId": typeID, "name": name}
 			if text != "" {
-				b["customFields"] = map[string]interface{}{field: text}
+				b["customFields"] = map[string]any{field: text}
 			}
 			if parent != "" {
 				b["parent"] = parent
