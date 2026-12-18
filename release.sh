@@ -5,14 +5,34 @@
 # export GITHUB_TOKEN="..."
 # export GPG_FINGERPRINT="..."
 # export GPG_PASSPHRASE="..."
-# ./release.sh v0.0.1 "bug fixes"
+# ./release.sh v0.0.4 "bug fixes"   # explicit version
+# ./release.sh                      # auto: latest tag + 1 patch
 
 set -euo pipefail
 
-VERSION="${1:-v0.0.1}"
+cd "$(dirname "$0")"
+
+# Default version: bump the patch number of the latest vX.Y.Z tag (v0.0.3 -> v0.0.4)
+if [[ -n "${1:-}" ]]; then
+    VERSION="$1"
+else
+    git fetch -q --tags origin || true
+    LATEST="$(git tag -l 'v[0-9]*.[0-9]*.[0-9]*' --sort=-v:refname | head -n1)"
+    if [[ -z "${LATEST}" ]]; then
+        VERSION="v0.0.1"
+    else
+        IFS=. read -r MAJ MIN PAT <<<"${LATEST#v}"
+        VERSION="v${MAJ}.${MIN}.$((PAT + 1))"
+    fi
+    echo "==> No version given; using ${VERSION} (latest tag: ${LATEST:-none})"
+fi
 TAG_MESSAGE="${2:-bug fixes}"
 
-cd "$(dirname "$0")"
+# Refuse to release a commit that is already tagged
+if EXISTING="$(git describe --exact-match --tags HEAD 2>/dev/null)"; then
+    echo "ERROR: HEAD is already released as ${EXISTING}; commit changes before releasing" >&2
+    exit 1
+fi
 
 
 : "${GITHUB_TOKEN:?export GITHUB_TOKEN first}"
