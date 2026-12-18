@@ -29,8 +29,12 @@ func New(version string) func() *schema.Provider {
 		p := &schema.Provider{
 			Schema: map[string]*schema.Schema{
 				"token": {
+					// Optional rather than Required: SDKv2 reports a Required
+					// attribute with a DefaultFunc as Optional only when the env
+					// var is set, which makes the schema environment-dependent and
+					// breaks the mux schema check. client.New rejects an empty token.
 					Type:        schema.TypeString,
-					Required:    true,
+					Optional:    true,
 					Sensitive:   true,
 					Description: "Ardoq API token. Can also be set with `ARDOQ_API_TOKEN`.",
 					DefaultFunc: schema.EnvDefaultFunc("ARDOQ_API_TOKEN", nil),

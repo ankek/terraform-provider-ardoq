@@ -41,12 +41,9 @@ func (p *fwProviderImpl) Schema(_ context.Context, _ fwprovider.SchemaRequest, r
 	attrs := map[string]pschema.Attribute{}
 	for name, s := range sdk.Schema {
 		desc := sdkschema.SchemaDescriptionBuilder(s)
-		// SDKv2 reports a Required attribute with a DefaultFunc (env var) as
-		// Optional in the protocol schema; mirror that.
+		// Keep every SDKv2 provider attribute free of Required+DefaultFunc:
+		// SDKv2 resolves that combination from the environment at schema time.
 		required, optional := s.Required, s.Optional
-		if required && s.DefaultFunc != nil {
-			required, optional = false, true
-		}
 		switch s.Type {
 		case sdkschema.TypeString:
 			attrs[name] = pschema.StringAttribute{Required: required, Optional: optional, Sensitive: s.Sensitive, MarkdownDescription: desc}
