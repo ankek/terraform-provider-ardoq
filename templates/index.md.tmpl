@@ -1,0 +1,19 @@
+---
+page_title: "Provider: Ardoq"
+description: |-
+  The Ardoq provider enables Terraform to manage Ardoq resources via the Ardoq Public API.
+---
+
+# Ardoq Provider
+
+The Ardoq provider enables Terraform to manage resources in [Ardoq](https://www.ardoq.com/) using the [Ardoq Public API v2](https://developer.ardoq.com/public-api/).
+
+## Authentication
+
+The provider uses API token authentication. Generate a token from your Ardoq user settings.
+
+## Example Usage
+
+{{ tffile "examples/provider/provider.tf" }}
+
+{{ .SchemaMarkdown | trimspace }}
